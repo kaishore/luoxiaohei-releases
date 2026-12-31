@@ -1,0 +1,91 @@
+'use strict';
+// Public, black-box acceptance probe for an installed Windows distribution.
+// Exercise the user-facing controls with an isolated profile on a disposable runner.
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+const os=require('node:os');
+const { _electron:electron }=require('playwright-core');
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function test(){
+  const exe=process.env.PET_EXE;
+  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
+  const errors=[];
+  const instance=await electron.launch({executablePath:exe,args:['--user-data-dir='+profile],timeout:45000});
+  instance.on('window',p=>p.on('pageerror',e=>errors.push(e.name)));
+  async function windowFor(name){
+    for(let n=0;n<200;n++){
+      const page=instance.windows().find(p=>p.url().split(/[/?#]/).includes(name+'.html'));
+      if(page){page.setDefaultTimeout(12000);return page;}
+      await pause(100);
+    }
+    throw new Error('Missing window '+name);
+  }
+  try{
+    const facts=await instance.evaluate(({app})=>({version:app.getVersion(),platform:process.platform,arch:process.arch}));
+    assert.deepEqual(facts,{version:process.env.PET_VERSION,platform:'win32',arch:'x64'});
+    console.log('Running',facts);
+    const guide=await windowFor('welcome'),pet=await windowFor('pet');
+    await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
+    assert.equal(await guide.locator('#chapters button').count(),9);
+    await guide.locator('#pause').click();
+    await guide.locator('#progress').focus();
+    await guide.keyboard.press('ArrowRight');
+    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
+    await guide.locator('#work-lessons').click();
+    assert.equal(await guide.locator('#chapters button').count(),9);
+    await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
+    await guide.waitForFunction(()=>document.querySelector('#film').currentTime>0);
+    await guide.locator('#pause').click();
+    await guide.locator('#pet-lessons').click();
+    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
+    await guide.locator('#work-lessons').click();
+    await guide.getByRole('button',{name:'打开番茄钟'}).click();
+    const focus=await windowFor('focus');
+    assert.equal(await focus.locator('#focus-action').innerText(),'开始专注');
+    assert(guide.isClosed());
+    await focus.locator('[data-close]').click();
+    console.log('Decoded local media, resumed paused chapters and opened an idle timer.');
+    await pet.waitForFunction(()=>document.querySelector('#pet')?.dataset.pose==='rest' &&
+      !document.body.hasAttribute('data-awaiting-arrival') && !document.querySelector('#pet').dataset.swimming);
+    async function point(selector){
+      const item=pet.locator(selector);
+      await item.waitFor({state:'visible'});
+      await pause(240);
+      const b=await item.boundingBox();
+      assert(b && b.width>0 && b.height>0,selector);
+      return [b.x+b.width/2,b.y+b.height/2];
+    }
+    await pet.mouse.move(...await point('#pet'));
+    await pet.mouse.down({button:'right'});
+    await pet.mouse.move(...await point('.mk[data-id=care] .hit'),{steps:10});
+    await pet.mouse.move(...await point('.it[data-id=chin]'),{steps:12});
+    await pet.locator('.it[data-id=chin][data-sweep]').waitFor();
+    await pet.mouse.up({button:'right'});
+    await pet.locator('#pet[data-pose=chin]').waitFor();
+    const b=await pet.locator('#pet').boundingBox();
+    const x=b.x+b.width/2,y=b.y+b.height-28;
+    await pet.mouse.move(x-4,y);
+    await pet.mouse.down();
+    for(const dx of [2,6,1,-5,2])await pet.mouse.move(x+dx,y,{steps:3});
+    await pet.locator('#pet[data-care-phase=scratch]').waitFor();
+    await pet.mouse.up();
+    await pet.locator('#care-stow').click();
+    await pet.locator('#pet[data-pose=rest]').waitFor();
+    console.log('Right-button selection, chin contact and release passed.');
+    await pet.locator('#pet').click({button:'right'});
+    const actions=pet.locator('.mk[data-id=act]');
+    await actions.focus();
+    await pet.keyboard.press('ArrowRight');
+    await pet.locator('.it[data-id=sleep]:focus').waitFor();
+    await pet.keyboard.press('ArrowRight');
+    await pet.locator('.it[data-id=jump]:focus').waitFor();
+    await pet.keyboard.press('Escape');
+    await pet.locator('.sheet').waitFor({state:'hidden'});
+    await pet.keyboard.press('Escape');
+    await pet.locator('.mk').first().waitFor({state:'hidden'});
+    assert.deepEqual(errors,[]);
+    console.log('Keyboard navigation and dismissal passed.');
+  }finally{await instance.close();}
+}
+test().catch(e=>{console.error(e);process.exitCode=1;});

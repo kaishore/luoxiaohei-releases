@@ -1,0 +1,80 @@
+name: Verify Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Installer version
+        type: string
+        required: true
+      asset:
+        description: GitHub release asset ID in this repository
+        type: string
+        required: true
+      sha256:
+        description: Approved installer SHA-256
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      PET_VERSION: ${{ inputs.version }}
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Download and match the approved build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ inputs.asset }}
+          DIGEST: ${{ inputs.sha256 }}
+        run: |
+          if ($env:ASSET -notmatch '^[0-9]+$' -or $env:DIGEST -notmatch '^[a-f0-9]{64}$' -or $env:PET_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release coordinates' }
+          $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET"
+          $headers = @{ Authorization="Bearer $env:GH_TOKEN"; Accept='application/octet-stream' }
+          Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $file
+          $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+          if ($actual -ne $env:DIGEST) { throw 'Installer digest mismatch' }
+          Write-Host "Verified Windows installer $actual"
+      - name: Install and verify registration
+        id: setup
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
+          $program = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion'
+          $app = Join-Path $program 'current\XiaoheiCompanion.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) '罗小黑.lnk'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.kaishore.xiaohei.companion'
+          $job = Start-Process -PassThru -Wait -FilePath $file -ArgumentList '/S'
+          if ($job.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $link)) { throw "Install failed with $($job.ExitCode)" }
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayName -ne '罗小黑' -or $entry.DisplayVersion -ne $env:PET_VERSION -or $entry.InstallLocation -ne $program) { throw 'Incorrect application registration' }
+          "PET_EXE=$app" >> $env:GITHUB_ENV
+          "PET_ROOT=$program" >> $env:GITHUB_ENV
+          "PET_LINK=$link" >> $env:GITHUB_ENV
+          "PET_UNKEY=$key" >> $env:GITHUB_ENV
+          Write-Host 'Verified app, Start menu shortcut, version and uninstall registration.'
+      - name: Exercise installed app
+        shell: pwsh
+        run: |
+          npm install --prefix $env:RUNNER_TEMP --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+          if ($LASTEXITCODE -ne 0) { throw 'Browser test dependency unavailable' }
+          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'node_modules'
+          node checks/windows.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Installed interaction failure' }
+      - name: Uninstall and verify cleanup
+        if: always() && steps.setup.outcome == 'success'
+        shell: pwsh
+        run: |
+          $uninstaller = Join-Path $env:PET_ROOT 'Uninstall.exe'
+          $job = Start-Process -PassThru -Wait -FilePath $uninstaller -ArgumentList '/S'
+          for ($n = 0; $n -lt 80 -and (Test-Path $env:PET_EXE); $n++) { Start-Sleep -Milliseconds 250 }
+          if ($job.ExitCode -ne 0 -or (Test-Path $env:PET_EXE) -or (Test-Path $env:PET_LINK) -or (Test-Path $env:PET_UNKEY)) { throw 'Windows uninstall incomplete' }
+          Write-Host 'Verified uninstall and removal of application, Start menu shortcut and registration.'
