@@ -93,13 +93,31 @@ async function test(){
     await pet.locator('.it[data-id=chin][data-sweep]').waitFor();
     await pet.mouse.up({button:'right'});
     await pet.locator('#pet[data-pose=chin]').waitFor();
-    const b=await pet.locator('#pet').boundingBox();
-    const x=b.x+b.width/2,y=b.y+b.height-28;
-    await pet.mouse.move(x-4,y);
+    // Measure the contact during the stroke. It deliberately fades within
+    // a fraction of a second after the last movement.
+    const animal=pet.locator('#pet');
+    await pet.locator('#pet[data-care-phase=watch]').waitFor();
+    await pause(480);
+    const b=await animal.boundingBox();
+    const k=b.width/64,x=b.x+b.width/2,y=b.y+b.height-28*k;
+    await animal.evaluate(node=>{
+      const phases=[node.dataset.carePhase];
+      const observe=new MutationObserver(()=>phases.push(node.dataset.carePhase));
+      observe.observe(node,{attributes:true,attributeFilter:['data-care-phase']});
+      window.readStroke=()=>{observe.disconnect();return phases;};
+    });
+    await pet.mouse.move(x-4*k,y);
     await pet.mouse.down();
-    for(const dx of [2,6,1,-5,2])await pet.mouse.move(x+dx,y,{steps:3});
-    await pet.locator('#pet[data-care-phase=scratch]').waitFor();
+    await pause(90);
+    for(const dx of [-2,1,4,6,4,2,-1,-4,0,5,8,4,1,-4,-8,-6]){
+      await pet.mouse.move(x+dx*k,y);
+      await pause(32);
+    }
     await pet.mouse.up();
+    await pet.locator('#pet[data-care-phase=watch]').waitFor();
+    const phases=await pet.evaluate(()=>window.readStroke());
+    console.log('Observed chin states',phases);
+    assert(phases.includes('scratch') && phases.at(-1)==='watch');
     await pet.locator('#care-stow').click();
     await pet.locator('#pet[data-pose=rest]').waitFor();
     console.log('Right-button selection, chin contact and release passed.');
@@ -114,6 +132,17 @@ async function test(){
     await pet.locator('.sheet').waitFor({state:'hidden'});
     await pet.keyboard.press('Escape');
     await pet.locator('.mk').first().waitFor({state:'hidden'});
+    if(process.env.PET_PUBLISHED==='true'){
+      await pet.locator('#pet').click({button:'right'});
+      await pet.locator('.mk[data-id=more] .hit').click();
+      await pet.locator('.it[data-id=set]').click();
+      const settings=await windowFor('settings');
+      await settings.locator('nav [data-page=about]').click();
+      if(upgrade)assert.equal(await settings.locator('#update-auto').isChecked(),false);
+      await settings.locator('#update-action').click();
+      await settings.locator('#update-status').filter({hasText:'已是最新版本'}).waitFor({timeout:35000});
+      console.log('The installed application reached the live update service and reported current.');
+    }
     assert.deepEqual(errors,[]);
     console.log('Keyboard navigation and dismissal passed.');
   }finally{await instance.close();}

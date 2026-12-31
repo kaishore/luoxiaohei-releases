@@ -18,6 +18,10 @@ on:
         description: Also install the signed 0.10.3 baseline first
         type: boolean
         default: false
+      published:
+        description: Also check the published update channel from Settings
+        type: boolean
+        default: false
       baseline_asset:
         description: Optional cached copy of the original 0.10.3 installer in this repository
         type: string
@@ -32,6 +36,7 @@ jobs:
     timeout-minutes: 12
     env:
       PET_VERSION: ${{ inputs.version }}
+      PET_PUBLISHED: ${{ inputs.published }}
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
