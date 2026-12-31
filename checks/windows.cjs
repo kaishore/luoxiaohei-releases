@@ -118,8 +118,38 @@ async function test(){
     const phases=await pet.evaluate(()=>window.readStroke());
     console.log('Observed chin states',phases);
     assert(phases.includes('scratch') && phases.at(-1)==='watch');
-    await pet.locator('#care-stow').click();
-    await pet.locator('#pet[data-pose=rest]').waitFor();
+    await pet.evaluate(()=>{
+      const pet=document.querySelector('#pet'),button=document.querySelector('#care-stow');
+      const events=window.stowTrace=[];
+      for(const type of ['pointerdown','pointercancel','pointerup','click']){
+        button.addEventListener(type,event=>events.push([type,event.isTrusted]));
+      }
+      const observer=new MutationObserver(()=>{
+        const state=[pet.dataset.pose,pet.dataset.carePhase||'-',button.hidden].join(' ');
+        if(events.at(-1)!==state)events.push(state);
+      });
+      observer.observe(pet,{attributes:true,attributeFilter:['data-care-phase','data-pose']});
+      window.stopWatching=()=>observer.disconnect();
+    });
+    const [ux,uy]=await point('#care-stow');
+    const target=await instance.evaluate(({BrowserWindow,screen,powerMonitor},p)=>{
+      const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/pet.html'));
+      const box=w.getContentBounds();
+      return {screen:screen.dipToScreenPoint({x:box.x+p.x,y:box.y+p.y}),root:w.getNativeWindowHandle().readBigUInt64LE().toString(),
+        idle:powerMonitor.getSystemIdleTime()};
+    },{x:Math.round(ux),y:Math.round(uy)});
+    console.log('System idle before native click',target.idle);
+    require('node:child_process').execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-File',
+      path.join(__dirname,'press.ps1'),String(target.screen.x),String(target.screen.y),target.root],
+      {stdio:'inherit',timeout:30000,windowsHide:true});
+    try{
+      await pet.locator('#pet[data-pose=rest]').waitFor();
+      await pet.locator('#care-stow').waitFor({state:'hidden'});
+    }finally{
+      const trace=await pet.evaluate(()=>{window.stopWatching();return window.stowTrace;});
+      console.log('Stow trace',JSON.stringify(trace));
+      assert(trace.some(event=>event[0]==='click' && event[1]===true));
+    }
     console.log('Right-button selection, chin contact and release passed.');
     await pet.locator('#pet').click({button:'right'});
     const actions=pet.locator('.mk[data-id=act]');
