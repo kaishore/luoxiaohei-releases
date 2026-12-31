@@ -20,11 +20,11 @@ function verifyProfile(file,version){
   assert(prefs.guideStamp.startsWith(version+'-'));
   for(const [name,expected] of Object.entries(fixture))assert.deepEqual(prefs.values[name],expected);
 }
-async function testMusicMonitor(exe){
+async function testMusicMonitor(exe,mode){
   const {spawn}=require('node:child_process'),{once}=require('node:events');
   const helper=path.join(path.dirname(exe),'resources','app','MusicActivity.exe');
   assert(fs.existsSync(helper));
-  const child=spawn(helper,['web'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+  const child=spawn(helper,[mode],{windowsHide:true,stdio:['pipe','pipe','ignore']});
   const deadline=setTimeout(()=>child.kill(),20000);
   try{
     const status=once(child,'close');
@@ -36,13 +36,17 @@ async function testMusicMonitor(exe){
     assert.equal((await status)[0],0);
     const lines=out.trim().split(/\r?\n/);
     assert(lines.length>0 && lines.length<25);
-    for(const line of lines)assert.match(line,/^(?:silent|player|browser) (?:0|[6-9]\d|1\d{2}|200)$/);
-    console.log('Windows playback helper produced a bounded activity result and quit on EOF.');
+    for(const line of lines){
+      assert.match(line,/^(?:silent|player|browser|other) (?:0|[6-9]\d|1\d{2}|200)$/);
+      assert(mode==='all'||!line.startsWith('other '));
+      assert(mode!=='players'||!line.startsWith('browser '));
+    }
+    console.log('Windows playback helper produced a bounded activity result and quit on EOF.',mode);
   }finally{clearTimeout(deadline);if(child.exitCode===null)child.kill();}
 }
 async function test(){
   const exe=process.env.PET_EXE;
-  if(!previous)await testMusicMonitor(exe);
+  if(!previous)for(const mode of ['players','web','all'])await testMusicMonitor(exe,mode);
   const profile=upgrade?path.join(process.env.RUNNER_TEMP,'pet-upgrade'):fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
   const file=path.join(profile,'preferences.json');
   if(previous){
@@ -297,6 +301,9 @@ async function test(){
       await pet.locator('#pet[data-listening]').waitFor({state:'hidden',timeout:12000});
       await chooser.selectOption('web');
       await pet.waitForFunction(()=>prefs.musicMode==='web');
+      await chooser.selectOption('all');
+      await pet.waitForFunction(()=>prefs.musicMode==='all');
+      assert.match(await settings.locator('#music-note').innerText(),/网页.*游戏/);
       await chooser.selectOption('players');
       await pet.waitForFunction(()=>prefs.musicMode==='players');
       console.log('Saved all listening modes and verified the silent preview from the installed settings window.');
