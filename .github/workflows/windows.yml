@@ -14,6 +14,10 @@ on:
         description: Approved installer SHA-256
         type: string
         required: true
+      upgrade:
+        description: Also install the signed 0.10.3 baseline first
+        type: boolean
+        default: false
 permissions:
   # Only the manual preflight on main needs to read the unpublished draft.
   contents: write
@@ -44,6 +48,27 @@ jobs:
           $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
           if ($actual -ne $env:DIGEST) { throw 'Installer digest mismatch' }
           Write-Host "Verified Windows installer $actual"
+      - name: Prepare isolated UI verification
+        shell: pwsh
+        run: |
+          npm install --prefix $env:RUNNER_TEMP --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+          if ($LASTEXITCODE -ne 0) { throw 'Browser test dependency unavailable' }
+          "NODE_PATH=$(Join-Path $env:RUNNER_TEMP 'node_modules')" >> $env:GITHUB_ENV
+      - name: Exercise the previous signed version on an isolated profile
+        if: inputs.upgrade
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
+          $uri = 'https://luoxiaohei-download.kaishore.xyz/releases/0.10.3/Luoxiaohei-0.10.3-Windows-x64-Setup.exe'
+          curl.exe --fail --silent --show-error --max-time 180 --retry 1 --proto '=https' -o $old $uri
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $old -Algorithm SHA256).Hash -ne 'e1bdb6f0b2b9ac137a5e96ba304d350a3bd95734dfc45e8f22808081fcedfff7') { throw 'Could not verify the 0.10.3 baseline' }
+          $oldJob = Start-Process -PassThru -Wait $old -ArgumentList '/S'
+          if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 0.10.3 baseline' }
+          $env:PET_EXE = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion\current\XiaoheiCompanion.exe'
+          $env:TEST_UPGRADE = 'yes'
+          node checks/windows.cjs previous
+          if ($LASTEXITCODE -ne 0) { throw 'Could not confirm the previous profile' }
+          'TEST_UPGRADE=yes' >> $env:GITHUB_ENV
       - name: Install and verify registration
         id: setup
         shell: pwsh
@@ -65,9 +90,6 @@ jobs:
       - name: Exercise installed app
         shell: pwsh
         run: |
-          npm install --prefix $env:RUNNER_TEMP --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
-          if ($LASTEXITCODE -ne 0) { throw 'Browser test dependency unavailable' }
-          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'node_modules'
           node checks/windows.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Installed interaction failure' }
       - name: Uninstall and verify cleanup

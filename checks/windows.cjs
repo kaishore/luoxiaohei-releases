@@ -7,9 +7,26 @@ const fs=require('node:fs');
 const os=require('node:os');
 const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const upgrade=process.env.TEST_UPGRADE==='yes';
+const previous=process.argv[2]==='previous';
+const note={id:'upgrade-test',text:'小黑的测试便签',format:'',pin:true,updated:1798257600000};
+const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
+const fixture={focusMinutes:37,automaticUpdates:false,notePages:[note],journalItems:[task]};
+function verifyProfile(file,version){
+  const prefs=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(prefs.welcomeSeen,true);
+  assert(prefs.guideStamp.startsWith(version+'-'));
+  for(const [name,expected] of Object.entries(fixture))assert.deepEqual(prefs.values[name],expected);
+}
 async function test(){
   const exe=process.env.PET_EXE;
-  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
+  const profile=upgrade?path.join(process.env.RUNNER_TEMP,'pet-upgrade'):fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
+  const file=path.join(profile,'preferences.json');
+  if(previous){
+    assert(upgrade);
+    fs.mkdirSync(profile);
+    fs.writeFileSync(file,JSON.stringify({values:fixture}),{flag:'wx'});
+  }else if(upgrade)verifyProfile(file,'0.10.3');
   const errors=[];
   const instance=await electron.launch({executablePath:exe,args:['--user-data-dir='+profile],timeout:45000});
   instance.on('window',p=>p.on('pageerror',e=>errors.push(e.name)));
@@ -23,16 +40,32 @@ async function test(){
   }
   try{
     const facts=await instance.evaluate(({app})=>({version:app.getVersion(),platform:process.platform,arch:process.arch}));
-    assert.deepEqual(facts,{version:process.env.PET_VERSION,platform:'win32',arch:'x64'});
+    assert.deepEqual(facts,{version:previous?'0.10.3':process.env.PET_VERSION,platform:'win32',arch:'x64'});
     console.log('Running',facts);
     const guide=await windowFor('welcome'),pet=await windowFor('pet');
     await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
+    if(previous){
+      await guide.locator('#confirm').click();
+      for(let n=0;n<60 && !JSON.parse(fs.readFileSync(file,'utf8')).welcomeSeen;n++)await pause(100);
+      verifyProfile(file,'0.10.3');
+      console.log('Verified preferences, note, schedule and update opt-out on the 0.10.3 installation.');
+      return;
+    }
+    if(upgrade)await guide.locator('#chapters .on').filter({hasText:'他会做的事'}).waitFor();
     assert.equal(await guide.locator('#chapters button').count(),9);
     await guide.locator('#pause').click();
     await guide.locator('#progress').focus();
     await guide.keyboard.press('ArrowRight');
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
     await guide.locator('#work-lessons').click();
+    if(previous){
+      await guide.locator('#confirm').click();
+      for(let n=0;n<60 && !JSON.parse(fs.readFileSync(file,'utf8')).welcomeSeen;n++)await pause(100);
+      verifyProfile(file,'0.10.3');
+      console.log('Verified preferences, note, schedule and update opt-out on the 0.10.3 installation.');
+      return;
+    }
+    if(upgrade)await guide.locator('#chapters .on').filter({hasText:'他会做的事'}).waitFor();
     assert.equal(await guide.locator('#chapters button').count(),9);
     await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
     await guide.waitForFunction(()=>document.querySelector('#film').currentTime>0);
@@ -43,6 +76,11 @@ async function test(){
     await guide.getByRole('button',{name:'打开番茄钟'}).click();
     const focus=await windowFor('focus');
     assert.equal(await focus.locator('#focus-action').innerText(),'开始专注');
+    if(upgrade){
+      await focus.waitForFunction(()=>document.querySelector('#focus-minutes')?.value==='37');
+      verifyProfile(file,process.env.PET_VERSION);
+      console.log('In-place upgrade preserved the test profile and showed the expected timer duration.');
+    }
     assert(guide.isClosed());
     await focus.locator('[data-close]').click();
     console.log('Decoded local media, resumed paused chapters and opened an idle timer.');
@@ -87,5 +125,6 @@ async function test(){
     assert.deepEqual(errors,[]);
     console.log('Keyboard navigation and dismissal passed.');
   }finally{await instance.close();}
+  if(upgrade)verifyProfile(file,process.env.PET_VERSION);
 }
 test().catch(e=>{console.error(e);process.exitCode=1;});
