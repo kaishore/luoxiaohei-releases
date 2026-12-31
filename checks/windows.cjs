@@ -174,8 +174,6 @@ async function test(){
     }else await again.locator('[data-close]').click();
     await planner.locator('[data-close]').click();
     console.log('Verified task selection, quiet focus, exact pause after closing the window, resume and early stop.');
-    await pet.waitForFunction(()=>document.querySelector('#pet')?.dataset.pose==='rest' &&
-      !document.body.hasAttribute('data-awaiting-arrival') && !document.querySelector('#pet').dataset.swimming);
     async function point(selector){
       const item=pet.locator(selector);
       await item.waitFor({state:'visible'});
@@ -183,6 +181,29 @@ async function test(){
       const b=await item.boundingBox();
       assert(b && b.width>0 && b.height>0,selector);
       return [b.x+b.width/2,b.y+b.height/2];
+    }
+    // CDP clicks do not reset Windows' idle timer. A full minute may take
+    // the cat into its normal daze or nap. Approach as a returning user.
+    const [px,py]=await point('#pet');
+    const arrival=await instance.evaluate(({BrowserWindow,screen,powerMonitor},{px,py})=>{
+      const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/pet.html'));
+      const box=w.getContentBounds();
+      const x=box.x+Math.round(px)+(px<box.width/2?112:-112);
+      return {screen:screen.dipToScreenPoint({x,y:box.y+Math.round(py)}),
+        root:w.getNativeWindowHandle().readBigUInt64LE().toString(),idle:powerMonitor.getSystemIdleTime()};
+    },{px,py});
+    console.log('Before returning to the pet',await pet.locator('#pet').getAttribute('data-pose'),'idle',arrival.idle);
+    if(arrival.idle>=45){
+      require('node:child_process').execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-File',
+        path.join(__dirname,'press.ps1'),String(arrival.screen.x),String(arrival.screen.y),arrival.root,'-ApproachOnly'],
+        {stdio:'inherit',timeout:30000,windowsHide:true});
+      assert(await instance.evaluate(({powerMonitor})=>powerMonitor.getSystemIdleTime())<10);
+    }
+    try{
+      await pet.waitForFunction(()=>document.querySelector('#pet')?.dataset.pose==='rest' &&
+        !document.body.hasAttribute('data-awaiting-arrival') && !document.querySelector('#pet').dataset.swimming);
+    }finally{
+      console.log('After returning to the pet',await pet.locator('#pet').getAttribute('data-pose'));
     }
     await pet.mouse.move(...await point('#pet'));
     await pet.mouse.down({button:'right'});
