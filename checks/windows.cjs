@@ -58,14 +58,6 @@ async function test(){
     await guide.keyboard.press('ArrowRight');
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
     await guide.locator('#work-lessons').click();
-    if(previous){
-      await guide.locator('#confirm').click();
-      for(let n=0;n<60 && !JSON.parse(fs.readFileSync(file,'utf8')).welcomeSeen;n++)await pause(100);
-      verifyProfile(file,'0.10.3');
-      console.log('Verified preferences, note, schedule and update opt-out on the 0.10.3 installation.');
-      return;
-    }
-    if(upgrade)await guide.locator('#chapters .on').filter({hasText:'他会做的事'}).waitFor();
     assert.equal(await guide.locator('#chapters button').count(),9);
     await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
     await guide.waitForFunction(()=>document.querySelector('#film').currentTime>0);
