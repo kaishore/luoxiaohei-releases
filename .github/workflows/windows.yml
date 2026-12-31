@@ -27,8 +27,7 @@ on:
         type: string
         required: false
 permissions:
-  # Temporary draft preflight. Return to read-only before publication.
-  contents: write
+  contents: read
 jobs:
   install:
     if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private
