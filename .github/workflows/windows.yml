@@ -15,7 +15,8 @@ on:
         type: string
         required: true
 permissions:
-  contents: read
+  # Only the manual preflight on main needs to read the unpublished draft.
+  contents: write
 jobs:
   install:
     if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private
