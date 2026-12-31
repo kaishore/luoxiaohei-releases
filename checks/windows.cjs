@@ -203,11 +203,22 @@ async function test(){
         {stdio:'inherit',timeout:30000,windowsHide:true});
       assert(await instance.evaluate(({powerMonitor})=>powerMonitor.getSystemIdleTime())<10);
     }
+    // A returning user can wake a sleeping cat. From 15:00 onwards the
+    // scheduled milk tea can also play before care becomes available.
+    const returnedAt=Date.now(),sequence=[];
     try{
-      await pet.waitForFunction(()=>document.querySelector('#pet')?.dataset.pose==='rest' &&
-        !document.body.hasAttribute('data-awaiting-arrival') && !document.querySelector('#pet').dataset.swimming);
+      for(;;){
+        const {pose,ready}=await pet.locator('#pet').evaluate(el=>({
+          pose:el.dataset.pose,
+          ready:el.dataset.pose==='rest' && !document.body.hasAttribute('data-awaiting-arrival') && !el.dataset.swimming
+        }));
+        if(!sequence.length || sequence.at(-1)[1]!==pose)sequence.push([Date.now()-returnedAt,pose]);
+        if(ready)break;
+        assert(Date.now()-returnedAt<45000,'The pet did not return to the ground');
+        await pause(100);
+      }
     }finally{
-      console.log('After returning to the pet',await pet.locator('#pet').getAttribute('data-pose'));
+      console.log('After returning to the pet',await pet.locator('#pet').getAttribute('data-pose'),JSON.stringify(sequence));
     }
     await pet.mouse.move(...await point('#pet'));
     await pet.mouse.down({button:'right'});
