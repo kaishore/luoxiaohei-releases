@@ -90,6 +90,8 @@ jobs:
           'TEST_UPGRADE=yes' >> $env:GITHUB_ENV
       - name: Install and verify registration
         id: setup
+        env:
+          DIGEST: ${{ inputs.sha256 }}
         shell: pwsh
         run: |
           $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
@@ -97,7 +99,37 @@ jobs:
           $app = Join-Path $program 'current\XiaoheiCompanion.exe'
           $link = Join-Path ([Environment]::GetFolderPath('Programs')) '罗小黑.lnk'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.kaishore.xiaohei.companion'
-          $job = Start-Process -PassThru -Wait -FilePath $file -ArgumentList '/S'
+          if ($env:TEST_UPGRADE -eq 'yes') {
+            # Keep the previous executable readable but temporarily unavailable for exclusive writes.
+            $lock = [IO.File]::Open($app, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            try {
+              $job = Start-Process -PassThru -FilePath $file -ArgumentList '/S'
+              $found = $false
+              for ($n = 0; $n -lt 600 -and !$job.HasExited; $n++) {
+                $mutex = $null
+                if ([Threading.Mutex]::TryOpenExisting('Local\XiaoheiCompanion.Install', [ref] $mutex)) {
+                  $mutex.Dispose()
+                  $found = $true
+                  break
+                }
+                Start-Sleep -Milliseconds 20
+              }
+              if (!$found -and !$job.HasExited) { throw 'Installer never reached its operation guard' }
+              Start-Sleep -Milliseconds 1200
+              Write-Host "Transient lock held for 1200 ms after setup initialization. Early exit = $($job.HasExited)"
+            } finally {
+              $lock.Dispose()
+            }
+            if (!$job.WaitForExit(240000)) { throw 'Upgrade timed out' }
+            if ($env:DIGEST -eq 'd0f91e0617350ac03f0a11fcff1e6d831bc0b6a2ee66475c4c046dd8f9e86c87') {
+              # Controlled comparison with the unpublished build before the retry was added.
+              if ($job.ExitCode -ne 32) { throw 'Expected the pre-retry installer to exit with 32' }
+              Write-Host 'Baseline reproduced exit 32 on a transient file lock.'
+              $job = Start-Process -PassThru -Wait -FilePath $file -ArgumentList '/S'
+            }
+          } else {
+            $job = Start-Process -PassThru -Wait -FilePath $file -ArgumentList '/S'
+          }
           if ($job.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $link)) { throw "Install failed with $($job.ExitCode)" }
           $entry = Get-ItemProperty $key
           if ($entry.DisplayName -ne '罗小黑' -or $entry.DisplayVersion -ne $env:PET_VERSION -or $entry.InstallLocation -ne $program) { throw 'Incorrect application registration' }

@@ -48,6 +48,14 @@ async function test(){
       await guide.locator('#confirm').click();
       for(let n=0;n<60 && !JSON.parse(fs.readFileSync(file,'utf8')).welcomeSeen;n++)await pause(100);
       verifyProfile(file,'0.10.3');
+      const setup=path.join(process.env.RUNNER_TEMP,'pet-setup.exe');
+      const {spawnSync}=require('node:child_process');
+      const attempt=spawnSync(setup,['/S'],{windowsHide:true,timeout:40000});
+      assert.equal(attempt.status,32,'Installation must refuse an active companion');
+      assert.equal(await instance.evaluate(({app})=>app.getVersion()),'0.10.3');
+      assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),'0.10.3');
+      verifyProfile(file,'0.10.3');
+      console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
       console.log('Verified preferences, note, schedule and update opt-out on the 0.10.3 installation.');
       return;
     }
