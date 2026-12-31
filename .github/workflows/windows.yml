@@ -15,7 +15,7 @@ on:
         type: string
         required: true
       upgrade:
-        description: Also install the signed 0.10.3 baseline first
+        description: Install the hash-pinned 0.11.0 baseline first
         type: boolean
         default: false
       published:
@@ -23,11 +23,12 @@ on:
         type: boolean
         default: false
       baseline_asset:
-        description: Optional cached copy of the original 0.10.3 installer in this repository
+        description: Optional cached copy of the original 0.11.0 installer in this repository
         type: string
         required: false
 permissions:
-  contents: read
+  # Temporary draft preflight. Return to read-only before publication.
+  contents: write
 jobs:
   install:
     if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private
@@ -69,19 +70,19 @@ jobs:
           npm install --prefix $env:RUNNER_TEMP --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
           if ($LASTEXITCODE -ne 0) { throw 'Browser test dependency unavailable' }
           "NODE_PATH=$(Join-Path $env:RUNNER_TEMP 'node_modules')" >> $env:GITHUB_ENV
-      - name: Exercise the previous signed version on an isolated profile
+      - name: Exercise the previous release on an isolated profile
         if: inputs.upgrade
         shell: pwsh
         run: |
           $old = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
           if (!(Test-Path $old)) {
-            $uri = 'https://luoxiaohei-download.kaishore.xyz/releases/0.10.3/Luoxiaohei-0.10.3-Windows-x64-Setup.exe'
-            curl.exe --fail --silent --show-error --max-time 360 --proto '=https' -o $old $uri
-            if ($LASTEXITCODE -ne 0) { throw 'Could not download the 0.10.3 baseline' }
+            $uri = 'https://github.com/kaishore/luoxiaohei-releases/releases/download/v0.11.0/Luoxiaohei-0.11.0-Windows-x64-Setup.exe'
+            curl.exe --fail --silent --show-error --location --retry 2 --max-time 360 --proto '=https' --proto-redir '=https' -o $old $uri
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download the 0.11.0 baseline' }
           }
-          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne 'e1bdb6f0b2b9ac137a5e96ba304d350a3bd95734dfc45e8f22808081fcedfff7') { throw 'Could not verify the 0.10.3 baseline' }
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '061805dfe8b5f82b10b013d5d4c46440d1fbb972bcd4b0ef77b2c3159f38b986') { throw 'Could not verify the 0.11.0 baseline' }
           $oldJob = Start-Process -PassThru -Wait $old -ArgumentList '/S'
-          if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 0.10.3 baseline' }
+          if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 0.11.0 baseline' }
           $env:PET_EXE = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion\current\XiaoheiCompanion.exe'
           $env:TEST_UPGRADE = 'yes'
           node checks/windows.cjs previous

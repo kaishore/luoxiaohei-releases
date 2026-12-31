@@ -9,24 +9,47 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
+const baseline='0.11.0';
 const note={id:'upgrade-test',text:'小黑的测试便签',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
-const fixture={focusMinutes:37,automaticUpdates:false,notePages:[note],journalItems:[task]};
+const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
+const fixture={focusMinutes:37,automaticUpdates:false,notePages:[note],journalItems:[task,linked]};
 function verifyProfile(file,version){
   const prefs=JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(prefs.welcomeSeen,true);
   assert(prefs.guideStamp.startsWith(version+'-'));
   for(const [name,expected] of Object.entries(fixture))assert.deepEqual(prefs.values[name],expected);
 }
+async function testMusicMonitor(exe){
+  const {spawn}=require('node:child_process'),{once}=require('node:events');
+  const helper=path.join(path.dirname(exe),'resources','app','MusicActivity.exe');
+  assert(fs.existsSync(helper));
+  const child=spawn(helper,['web'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+  const deadline=setTimeout(()=>child.kill(),20000);
+  try{
+    const status=once(child,'close');
+    let out='';
+    child.stdout.on('data',data=>{
+      out+=data;
+      if(out.includes('\n')&&child.stdin.writable)child.stdin.end();
+    });
+    assert.equal((await status)[0],0);
+    const lines=out.trim().split(/\r?\n/);
+    assert(lines.length>0 && lines.length<25);
+    for(const line of lines)assert.match(line,/^(?:silent|player|browser) (?:0|[6-9]\d|1\d{2}|200)$/);
+    console.log('Windows playback helper produced a bounded activity result and quit on EOF.');
+  }finally{clearTimeout(deadline);if(child.exitCode===null)child.kill();}
+}
 async function test(){
   const exe=process.env.PET_EXE;
+  if(!previous)await testMusicMonitor(exe);
   const profile=upgrade?path.join(process.env.RUNNER_TEMP,'pet-upgrade'):fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
   const file=path.join(profile,'preferences.json');
   if(previous){
     assert(upgrade);
     fs.mkdirSync(profile);
     fs.writeFileSync(file,JSON.stringify({values:fixture}),{flag:'wx'});
-  }else if(upgrade)verifyProfile(file,'0.10.3');
+  }else if(upgrade)verifyProfile(file,baseline);
   const errors=[];
   const instance=await electron.launch({executablePath:exe,args:['--user-data-dir='+profile],timeout:45000});
   instance.on('window',p=>p.on('pageerror',e=>errors.push(e.name)));
@@ -40,26 +63,32 @@ async function test(){
   }
   try{
     const facts=await instance.evaluate(({app})=>({version:app.getVersion(),platform:process.platform,arch:process.arch}));
-    assert.deepEqual(facts,{version:previous?'0.10.3':process.env.PET_VERSION,platform:'win32',arch:'x64'});
+    assert.deepEqual(facts,{version:previous?baseline:process.env.PET_VERSION,platform:'win32',arch:'x64'});
     console.log('Running',facts);
     const guide=await windowFor('welcome'),pet=await windowFor('pet');
     await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
     if(previous){
       await guide.locator('#confirm').click();
       for(let n=0;n<60 && !JSON.parse(fs.readFileSync(file,'utf8')).welcomeSeen;n++)await pause(100);
-      verifyProfile(file,'0.10.3');
+      verifyProfile(file,baseline);
       const setup=path.join(process.env.RUNNER_TEMP,'pet-setup.exe');
       const {spawnSync}=require('node:child_process');
       const attempt=spawnSync(setup,['/S'],{windowsHide:true,timeout:40000});
       assert.equal(attempt.status,32,'Installation must refuse an active companion');
-      assert.equal(await instance.evaluate(({app})=>app.getVersion()),'0.10.3');
-      assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),'0.10.3');
-      verifyProfile(file,'0.10.3');
+      assert.equal(await instance.evaluate(({app})=>app.getVersion()),baseline);
+      assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
+      verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 0.10.3 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 0.11.0 installation.');
       return;
     }
-    if(upgrade)await guide.locator('#chapters .on').filter({hasText:'他会做的事'}).waitFor();
+    if(upgrade){
+      await guide.locator('#chapters .on').filter({hasText:'日程和待办'}).waitFor();
+      assert.equal(await guide.locator('#try').getAttribute('data-target'),'calendar');
+      await guide.locator('#pet-lessons').click();
+      await guide.getByRole('button',{name:'他会做的事',exact:true}).click();
+      await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
+    }
     assert.equal(await guide.locator('#chapters button').count(),9);
     await guide.locator('#pause').click();
     await guide.locator('#progress').focus();
@@ -82,8 +111,69 @@ async function test(){
       console.log('In-place upgrade preserved the test profile and showed the expected timer duration.');
     }
     assert(guide.isClosed());
-    await focus.locator('[data-close]').click();
     console.log('Decoded local media, resumed paused chapters and opened an idle timer.');
+    await focus.locator('#focus-task').click();
+    const planner=await windowFor('planner');
+    if(!upgrade){
+      await planner.locator('#add').filter({hasText:'新待办'}).click();
+      await planner.locator('#subject').fill(linked.text);
+      await planner.locator('#entry-form [type=submit]').click();
+    }
+    await planner.locator('#list .task-focus').first().click();
+    await focus.locator('#focus-task').filter({hasText:linked.text}).waitFor();
+    assert.equal(await focus.locator('#focus-action').innerText(),'开始专注');
+    await focus.locator('#focus-quiet').check();
+    await focus.locator('#focus-action').click();
+    await planner.locator('#timer').filter({hasText:'专注中'}).waitFor();
+    await focus.locator('#focus-pause').click();
+    await planner.locator('#timer').filter({hasText:'专注已暂停'}).waitFor();
+    const left=await focus.locator('#focus-clock').innerText();
+    const read=()=>JSON.parse(fs.readFileSync(file,'utf8')).values;
+    const paused=read();
+    assert(paused.focusPaused>0 && paused.focusUntil===0 && paused.focusQuiet);
+    assert.equal(paused.focusTask,paused.journalItems.find(n=>n.kind==='todo').id);
+    await Promise.all([focus.waitForEvent('close'),focus.locator('[data-close]').click()]);
+    await pause(1100);
+    await planner.locator('#timer').click();
+    const again=await windowFor('focus');
+    await again.locator('#focus-pause').filter({hasText:'继续'}).waitFor();
+    assert.equal(await again.locator('#focus-clock').innerText(),left);
+    assert(await again.locator('#focus-quiet').isChecked());
+    await again.locator('#focus-pause').click();
+    await planner.locator('#timer').filter({hasText:'专注中'}).waitFor();
+    assert(read().focusUntil>Date.now());
+    await again.locator('#focus-action').click();
+    await planner.locator('#timer').waitFor({state:'hidden'});
+    assert.equal(read().focusUntil,0);
+    assert(!read().focusTask && !read().focusToday);
+    if(!upgrade){
+      await again.locator('#focus-minutes').fill('1');
+      await again.locator('#focus-minutes').press('Tab');
+      await again.locator('#focus-clock').filter({hasText:'1:00'}).waitFor();
+      const started=Date.now();
+      await again.locator('#focus-action').click();
+      await planner.locator('#timer').filter({hasText:'专注中'}).waitFor();
+      const deadline=read().focusUntil;
+      assert(deadline>=started+60000 && deadline<=Date.now()+60000);
+      await Promise.all([again.waitForEvent('close'),again.locator('[data-close]').click()]);
+      await planner.locator('#timer').filter({hasText:'专注结束'}).waitFor({timeout:80000});
+      assert(Date.now()>=deadline);
+      await planner.locator('#timer').click();
+      const done=await windowFor('focus');
+      await done.locator('#today-total').filter({hasText:'今日 1 轮 · 1 分钟'}).waitFor();
+      await done.locator('#focus-rest').click();
+      await planner.locator('#timer').filter({hasText:'休息中'}).waitFor();
+      const rest=read();
+      assert(rest.focusBreak && rest.focusToday.rounds===1 && rest.focusToday.minutes===1);
+      assert(rest.focusUntil>Date.now()+285000 && rest.focusUntil<=Date.now()+300000);
+      await done.locator('#focus-action').click();
+      await planner.locator('#timer').waitFor({state:'hidden'});
+      assert.deepEqual(read().focusToday,rest.focusToday);
+      await done.locator('[data-close]').click();
+      console.log('Completed a real one-minute focus with the window closed, counted it once and started a five-minute break.');
+    }else await again.locator('[data-close]').click();
+    await planner.locator('[data-close]').click();
+    console.log('Verified task selection, quiet focus, exact pause after closing the window, resume and early stop.');
     await pet.waitForFunction(()=>document.querySelector('#pet')?.dataset.pose==='rest' &&
       !document.body.hasAttribute('data-awaiting-arrival') && !document.querySelector('#pet').dataset.swimming);
     async function point(selector){
@@ -170,16 +260,32 @@ async function test(){
     await pet.locator('.sheet').waitFor({state:'hidden'});
     await pet.keyboard.press('Escape');
     await pet.locator('.mk').first().waitFor({state:'hidden'});
-    if(process.env.PET_PUBLISHED==='true'){
+    {
       await pet.locator('#pet').click({button:'right'});
       await pet.locator('.mk[data-id=more] .hit').click();
       await pet.locator('.it[data-id=set]').click();
       const settings=await windowFor('settings');
-      await settings.locator('nav [data-page=about]').click();
-      if(upgrade)assert.equal(await settings.locator('#update-auto').isChecked(),false);
-      await settings.locator('#update-action').click();
-      await settings.locator('#update-status').filter({hasText:'已是最新版本'}).waitFor({timeout:35000});
-      console.log('The installed application reached the live update service and reported current.');
+      await settings.locator('nav [data-page=sound]').click();
+      const chooser=settings.locator('#music-mode');
+      assert.equal(await chooser.inputValue(),'players');
+      await chooser.selectOption('off');
+      await pet.waitForFunction(()=>prefs.musicMode==='off');
+      await pet.waitForFunction(()=>pose==='rest' && !pendingMotion && !Menu2.isOpen(),null,{timeout:30000});
+      await settings.locator('#music-preview').click();
+      await pet.locator('#pet[data-listening]').waitFor({timeout:9000});
+      await pet.locator('#pet[data-listening]').waitFor({state:'hidden',timeout:12000});
+      await chooser.selectOption('web');
+      await pet.waitForFunction(()=>prefs.musicMode==='web');
+      await chooser.selectOption('players');
+      await pet.waitForFunction(()=>prefs.musicMode==='players');
+      console.log('Saved all listening modes and verified the silent preview from the installed settings window.');
+      if(process.env.PET_PUBLISHED==='true'){
+        await settings.locator('nav [data-page=about]').click();
+        if(upgrade)assert.equal(await settings.locator('#update-auto').isChecked(),false);
+        await settings.locator('#update-action').click();
+        await settings.locator('#update-status').filter({hasText:'已是最新版本'}).waitFor({timeout:35000});
+        console.log('The installed application reached the live update service and reported current.');
+      }
     }
     assert.deepEqual(errors,[]);
     console.log('Keyboard navigation and dismissal passed.');
