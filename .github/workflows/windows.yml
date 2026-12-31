@@ -18,6 +18,10 @@ on:
         description: Also install the signed 0.10.3 baseline first
         type: boolean
         default: false
+      baseline_asset:
+        description: Optional cached copy of the original 0.10.3 installer in this repository
+        type: string
+        required: false
 permissions:
   # Only the manual preflight on main needs to read the unpublished draft.
   contents: write
@@ -39,6 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ASSET: ${{ inputs.asset }}
           DIGEST: ${{ inputs.sha256 }}
+          BASELINE_ASSET: ${{ inputs.baseline_asset }}
         run: |
           if ($env:ASSET -notmatch '^[0-9]+$' -or $env:DIGEST -notmatch '^[a-f0-9]{64}$' -or $env:PET_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release coordinates' }
           $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
@@ -48,6 +53,12 @@ jobs:
           $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
           if ($actual -ne $env:DIGEST) { throw 'Installer digest mismatch' }
           Write-Host "Verified Windows installer $actual"
+          if ($env:BASELINE_ASSET) {
+            if ($env:BASELINE_ASSET -notmatch '^[0-9]+$') { throw 'Invalid baseline asset' }
+            $legacy = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
+            $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:BASELINE_ASSET"
+            Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $legacy
+          }
       - name: Prepare isolated UI verification
         shell: pwsh
         run: |
@@ -59,9 +70,12 @@ jobs:
         shell: pwsh
         run: |
           $old = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
-          $uri = 'https://luoxiaohei-download.kaishore.xyz/releases/0.10.3/Luoxiaohei-0.10.3-Windows-x64-Setup.exe'
-          curl.exe --fail --silent --show-error --max-time 180 --retry 1 --proto '=https' -o $old $uri
-          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $old -Algorithm SHA256).Hash -ne 'e1bdb6f0b2b9ac137a5e96ba304d350a3bd95734dfc45e8f22808081fcedfff7') { throw 'Could not verify the 0.10.3 baseline' }
+          if (!(Test-Path $old)) {
+            $uri = 'https://luoxiaohei-download.kaishore.xyz/releases/0.10.3/Luoxiaohei-0.10.3-Windows-x64-Setup.exe'
+            curl.exe --fail --silent --show-error --max-time 360 --proto '=https' -o $old $uri
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download the 0.10.3 baseline' }
+          }
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne 'e1bdb6f0b2b9ac137a5e96ba304d350a3bd95734dfc45e8f22808081fcedfff7') { throw 'Could not verify the 0.10.3 baseline' }
           $oldJob = Start-Process -PassThru -Wait $old -ArgumentList '/S'
           if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 0.10.3 baseline' }
           $env:PET_EXE = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion\current\XiaoheiCompanion.exe'
