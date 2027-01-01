@@ -2,6 +2,10 @@
 param([Parameter(Mandatory=$true)][string]$Helper,[switch]$CompareControls)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Test desktop required' }
+# Windows PowerShell constructs its child pipe writer using the console's
+# input code page. A Unicode preamble would consume the one-byte request.
+[Console]::InputEncoding = New-Object Text.UTF8Encoding($false)
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
 using System;
@@ -60,6 +64,7 @@ function Read-Example {
     if (!$child.HasExited) { $child.Kill(); throw 'Native selection helper timed out' }
     if ($child.ExitCode -ne 0) { throw 'Native selection helper failed' }
     $line=$raw.GetAwaiter().GetResult()
+    if (!$line -and $CompareControls) { return [pscustomobject]@{status='empty-output'} }
     if (!$line) { throw 'Native reader returned nothing' }
     $response=ConvertFrom-Json -InputObject $line
     return $response
