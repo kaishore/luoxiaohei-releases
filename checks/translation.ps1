@@ -43,6 +43,7 @@ function Select-Example([string]$Example) {
   }
 }
 function Read-Example {
+  $env:PET_SYNTHETIC_PID="$PID"
   $child = New-Object Diagnostics.Process
   $child.StartInfo.FileName = $Helper
   $child.StartInfo.CreateNoWindow = $true
@@ -52,13 +53,16 @@ function Read-Example {
   try {
     if (!$child.Start()) { throw 'Failed to start selection helper' }
     $raw = $child.StandardOutput.ReadToEndAsync()
-    $child.StandardInput.Write('1')
-    $child.StandardInput.Flush()
+    $child.StandardInput.BaseStream.WriteByte(49)
+    $child.StandardInput.BaseStream.Flush()
     $watch=[Diagnostics.Stopwatch]::StartNew()
     while (!$child.HasExited -and $watch.ElapsedMilliseconds -lt 5000) { Pump-Messages 12 }
     if (!$child.HasExited) { $child.Kill(); throw 'Native selection helper timed out' }
     if ($child.ExitCode -ne 0) { throw 'Native selection helper failed' }
-    return ($raw.GetAwaiter().GetResult() | ConvertFrom-Json)
+    $line=$raw.GetAwaiter().GetResult()
+    if (!$line) { throw 'Native reader returned nothing' }
+    $response=ConvertFrom-Json -InputObject $line
+    return $response
   } finally { $child.Dispose() }
 }
 function Inspect-Example {
@@ -103,7 +107,8 @@ Write-Host ($details -join ' ')
 function Check-Example {
   Select-Example $sample
   $item=Read-Example
-  Write-Host ("Native matched="+($item.text -ceq $sample)+" status="+$item.problem)
+  if ($item.status) { Write-Host ('Flags '+($item | ConvertTo-Json -Compress)) }
+  else { Write-Host ("Native matched="+($item.text -ceq $sample)+" status="+$item.problem) }
 }
 try {
   $form.Show()
