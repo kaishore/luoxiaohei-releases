@@ -111,7 +111,9 @@ Write-Host ($details -join ' ')
 }
 function Check-Example {
   Select-Example $sample
+  $elapsed=[Diagnostics.Stopwatch]::StartNew()
   $item=Read-Example
+  Write-Host ("Native latency "+$elapsed.ElapsedMilliseconds)
   if ($item.status) { Write-Host ('Flags '+($item | ConvertTo-Json -Compress)) }
   else { Write-Host ("Native matched="+($item.text -ceq $sample)+" status="+$item.problem) }
 }

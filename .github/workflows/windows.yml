@@ -72,8 +72,8 @@ jobs:
         run: |
           $file=Join-Path $env:RUNNER_TEMP 'check.exe'
           $headers = @{ Authorization="Bearer $env:GH_TOKEN"; Accept='application/octet-stream' }
-          Invoke-WebRequest -Uri 'https://api.github.com/repos/kaishore/luoxiaohei-releases/releases/assets/981776837' -Headers $headers -OutFile $file
-          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '27837a2f445660799f45c9500d2a72831241208c850f2fc793f62d2af49b31ab') { throw 'Unexpected diagnostic' }
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/kaishore/luoxiaohei-releases/releases/assets/981788276' -Headers $headers -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne 'f20ba066675bd4522ed9cb81929eee4e57d318bcabee43c2a4d508315cb802fa') { throw 'Unexpected diagnostic' }
       - name: Compare selection providers on synthetic text
         shell: pwsh
         run: |
