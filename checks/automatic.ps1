@@ -123,4 +123,25 @@ try {
   [IO.File]::WriteAllText((Join-Path $Sync 'click'),'ok')
   Wait-Reply 'hidden'
   Write-Host 'Automatic drag retained the exact selection, original focus and clipboard. Click outside dismissed the card.'
+  # Double-click a single word in the same text control. The editor
+  # determines the range, including optional trailing whitespace.
+  $word=$box.Text.IndexOf('document')
+  if ($word -lt 0) { throw 'Missing word in the test editor' }
+  $center=$box.PointToScreen($box.GetPositionFromCharIndex($word+4))
+  Move-ToPoint $center.X $y
+  Confirm-Target $center.X $y 'word'
+  for ($i=0; $i -lt 2; $i++) {
+    [PetDrag]::Button($center.X,$y,$form.Handle,$true)
+    try { Pump 80 } finally { [PetDrag]::Button($center.X,$y,$form.Handle,$false) }
+    Pump 80
+  }
+  Check-Focus
+  $one=$box.SelectedText
+  if ($box.SelectionStart -ne $word -or $one.TrimEnd([char]32) -cne 'document') {
+    throw "Unexpected word range start=$($box.SelectionStart) length=$($one.Length)"
+  }
+  [IO.File]::WriteAllText((Join-Path $Sync 'word'),"$($center.X) $y")
+  Wait-Reply 'translated'
+  if ($box.SelectedText -cne $one -or $box.SelectionStart -ne $word) { throw 'Word changed while reading' }
+  Write-Host 'Automatic double-click retained the exact word, editor focus and clipboard.'
 } finally { $form.Dispose() }

@@ -15,7 +15,7 @@ module.exports=async function automatic({instance,settings,file,windowFor}){
   await status.filter({hasText:'已开启'}).waitFor();
   assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).autoSelection,true);
   const fixture=exec('powershell.exe',['-NoProfile','-NoLogo','-NonInteractive','-STA','-File',
-    path.join(__dirname,'automatic.ps1'),'-Sync',sync],{windowsHide:false,timeout:60000});
+    path.join(__dirname,'automatic.ps1'),'-Sync',sync],{windowsHide:false,timeout:85000});
   const awaitFile=async name=>{
     const target=path.join(sync,name);
     for(let n=0;n<400;n++){
@@ -48,6 +48,17 @@ module.exports=async function automatic({instance,settings,file,windowFor}){
     await card.waitForFunction(()=>!document.querySelector('#output').textContent);
     assert.equal((await state()).visible,false);
     fs.writeFileSync(path.join(sync,'hidden'),'ok');
+    const next=await Promise.race([awaitFile('word'),fixture]);
+    const [wx,wy]=next.split(' ').map(Number);
+    const wordPoint=await instance.evaluate(({screen},pos)=>screen.screenToDipPoint(pos),{x:wx,y:wy});
+    await card.locator('#output').filter({hasText:/^文件$/}).waitFor({timeout:16000});
+    const after=await state();
+    assert(after.visible && !after.focus && !after.focusable);
+    const box=after.bounds;
+    assert(wordPoint.x>=box.x-10 && wordPoint.x<=box.x+box.width+10 &&
+      Math.min(Math.abs(wordPoint.y-box.y),Math.abs(wordPoint.y-box.y-box.height))<48);
+    console.log('Automatic single word translated as 文件',JSON.stringify({pointer:wordPoint,card:box}));
+    fs.writeFileSync(path.join(sync,'translated'),'ok');
     console.log((await fixture).stdout.trim());
   }finally{
     if(fixture.child.exitCode===null)fixture.child.kill();
