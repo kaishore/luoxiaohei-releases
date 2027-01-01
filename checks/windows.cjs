@@ -354,8 +354,11 @@ async function test(){
     assert(await instance.evaluate(({globalShortcut})=>globalShortcut.isRegistered('Ctrl+Alt+T')));
     const helper=path.join(path.dirname(exe),'resources','app','Selection.exe');
     const run=require('node:util').promisify(require('node:child_process').execFile);
-    const {stdout}=await run('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',
-      path.join(__dirname,'translation.ps1'),'-Helper',helper],{timeout:45000,windowsHide:true});
+    const args=['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',
+      path.join(__dirname,'translation.ps1'),'-Helper',helper];
+    const hidden=await run('powershell.exe',[...args,'-ProbeWindow'],{timeout:15000,windowsHide:true});
+    console.log(hidden.stdout.trim());
+    const {stdout}=await run('powershell.exe',args,{timeout:45000,windowsHide:false});
     console.log(stdout.trim());
     const translator=await windowFor('translate');
     await translator.locator('#output').filter({hasText:'中午'}).waitFor({timeout:25000});

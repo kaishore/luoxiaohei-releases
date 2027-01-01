@@ -1,5 +1,5 @@
 # Black-box selection checks on a disposable, interactive Windows runner.
-param([Parameter(Mandatory=$true)][string]$Helper,[switch]$NativeOnly)
+param([Parameter(Mandatory=$true)][string]$Helper,[switch]$NativeOnly,[switch]$ProbeWindow)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Test desktop required' }
 # Windows PowerShell constructs its child pipe writer using the console's
@@ -11,6 +11,13 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public static class PetSelection {
+  [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flag);
+  public static bool Hit(int x, int y, IntPtr form) {
+    return GetAncestor(WindowFromPoint(new Point { X = x, Y = y }),2) == form;
+  }
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
@@ -85,6 +92,11 @@ try {
   # disposable test form using a real click, just as for the companion.
   $initial = [PetSelection]::GetForegroundWindow() -eq $form.Handle
   $point = $text.PointToScreen([Drawing.Point]::new(24, 8))
+  $visible = [PetSelection]::IsWindowVisible($form.Handle)
+  $hit = [PetSelection]::Hit($point.X, $point.Y, $form.Handle)
+  Write-Host "Editor probe=$ProbeWindow visible=$visible foreground=$initial hit=$hit"
+  if ($ProbeWindow) { return }
+  if (!$visible) { throw 'Test editor is hidden' }
   & (Join-Path $PSScriptRoot 'press.ps1') $point.X $point.Y ($form.Handle.ToInt64()) | Out-Null
   Pump-Messages 200
   $form.TopMost = $false
