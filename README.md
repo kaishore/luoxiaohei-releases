@@ -1,10 +1,26 @@
-# 罗小黑桌宠 3.1.0
+# 罗小黑桌宠 3.2.0
 
-[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.1.0/Luoxiaohei-3.1.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.1.0/Luoxiaohei-3.1.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.1.0.sha256)
+[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.2.0/Luoxiaohei-3.2.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.2.0/Luoxiaohei-3.2.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.2.0.sha256)
 
-**已有 3.0.0、2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
+**已有 3.1.0、3.0.0、2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
 
-**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.1.0。保留原有设置和存档即可。
+**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.2.0。保留原有设置和存档即可。
+
+## 坐上专注列车
+
+[在线试乘](https://xiaohei.kaishore.xyz/#train) · [看 31 秒演示](https://xiaohei.kaishore.xyz/demo/focus.mp4?v=3.2.0)
+
+![星湖线试乘，点夜空可以看到流星](images/focus-3.2.png)
+
+右键点小黑，打开「工作助手 → 番茄钟」。选海风线、秋山线或星湖线，点「试乘」。点一下灯塔会惊起海鸥，点风车会吹落枫叶，点夜空能看到流星。18 秒到站，点「查看试乘票」就能保存图片。试乘不计入专注，也不会进车票夹。
+
+正式出发前，选一件待办，或直接设好 1 到 180 分钟的时长。比如 20 分钟后有日程，点「调为 15 分钟」就能留出 5 分钟。建议会根据点击时的剩余时间向下取整。点「开始专注」才会计时。
+
+专注时关掉窗口，小火车仍会沿着桌面倒计时往前走。暂停后再关窗，回来时从原处继续。想少些动静，点风景右上角的风形按钮静止画面，或点时钟图标只看时间。
+
+完成一轮，点「查看车票」。到站的时刻会改变票上的天色。点「保存车票」可导出 1400 × 770 的 PNG 图片。回到准备页后，打开「车票夹」，点「再坐一程」沿用那一张票的路线和时长。提前停止和休息都不产生车票。
+
+车票夹只在本机保留最近 90 张。每张只记到站时间、时区偏移、路线和时长，不含待办标题。清空车票不会改变今天的专注总数。
 
 ## 把几场读书会一起改期
 
@@ -115,8 +131,8 @@
 
 - **macOS 13 及以上**　适用于 Apple 芯片和 Intel。打开 DMG，把「罗小黑」拖到「应用程序」，再从那里启动。本版使用本地签名，未经 Apple 公证。更新后如果跟随键位或录屏失效，请检查系统对应的权限。
 - **Windows 10 / 11 x64**　运行 EXE，安装后从开始菜单打开「罗小黑」。若提示文件被占用，请从任务栏通知区域退出小黑，稍等几秒再安装。安装包未做 Authenticode 签名。
-- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.1.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
+- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.2.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
 
-[3.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.1.0) · [3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
+[3.2.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.2.0) · [3.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.1.0) · [3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
 
 「罗小黑」角色版权归北京寒木春华动画技术有限公司所有。本软件是非官方粉丝作品，与版权方无关，永久免费。
