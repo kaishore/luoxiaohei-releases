@@ -9,7 +9,7 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
-const baseline='1.0.0';
+const baseline='2.0.0';
 const note={id:'upgrade-test',text:'小黑的测试便签',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
 const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
@@ -83,7 +83,7 @@ async function test(){
       assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
       verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 1.0.0 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 2.0.0 installation.');
       return;
     }
     if(upgrade){
@@ -303,6 +303,7 @@ async function test(){
       await pet.locator('.mk[data-id=more] .hit').click();
       await pet.locator('.it[data-id=set]').click();
       const settings=await windowFor('settings');
+      await require('./automatic.cjs')({instance,settings,file,windowFor});
       await settings.locator('nav [data-page=sys]').click();
       const reporting=settings.locator('#error-reports');
       await settings.locator('#report-note').filter({hasText:'已关闭'}).waitFor();
