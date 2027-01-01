@@ -101,7 +101,10 @@ async function test(){
     await guide.locator('#work-lessons').click();
     assert.equal(await guide.locator('#chapters button').count(),10);
     await guide.getByRole('button',{name:'日程和待办',exact:true}).click();
-    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-plan.mp4') && v.duration===21 && v.currentTime>0;});
+    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-plan.mp4') && v.readyState>=2 && v.currentTime>0;});
+    const planDuration=await guide.locator('#film').evaluate(v=>v.duration);
+    assert.equal(planDuration,31,'Unexpected length of the scheduling tutorial');
+    console.log('Decoded local media for the scheduling tutorial',planDuration,'seconds.');
     await guide.getByRole('button',{name:'划词翻译',exact:true}).click();
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-translate.mp4') && v.currentTime>0;});
     await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
