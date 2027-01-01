@@ -9,7 +9,7 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
-const baseline='0.11.0';
+const baseline='1.0.0';
 const note={id:'upgrade-test',text:'小黑的测试便签',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
 const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
@@ -83,12 +83,12 @@ async function test(){
       assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
       verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 0.11.0 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 1.0.0 installation.');
       return;
     }
     if(upgrade){
-      await guide.locator('#chapters .on').filter({hasText:'日程和待办'}).waitFor();
-      assert.equal(await guide.locator('#try').getAttribute('data-target'),'calendar');
+      await guide.locator('#chapters .on').filter({hasText:'划词翻译'}).waitFor();
+      assert.equal(await guide.locator('#try').getAttribute('data-target'),'translate');
       await guide.locator('#pet-lessons').click();
       await guide.getByRole('button',{name:'他会做的事',exact:true}).click();
       await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
@@ -99,7 +99,9 @@ async function test(){
     await guide.keyboard.press('ArrowRight');
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
     await guide.locator('#work-lessons').click();
-    assert.equal(await guide.locator('#chapters button').count(),9);
+    assert.equal(await guide.locator('#chapters button').count(),10);
+    await guide.getByRole('button',{name:'划词翻译',exact:true}).click();
+    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-translate.mp4') && v.currentTime>0;});
     await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
     await guide.waitForFunction(()=>document.querySelector('#film').currentTime>0);
     await guide.locator('#pause').click();
@@ -301,6 +303,21 @@ async function test(){
       await pet.locator('.mk[data-id=more] .hit').click();
       await pet.locator('.it[data-id=set]').click();
       const settings=await windowFor('settings');
+      await settings.locator('nav [data-page=sys]').click();
+      const reporting=settings.locator('#error-reports');
+      await settings.locator('#report-note').filter({hasText:'已关闭'}).waitFor();
+      assert(!await reporting.isChecked());
+      assert.notEqual(JSON.parse(fs.readFileSync(file,'utf8')).errorReports,true);
+      // Keep even the artificial opt-in inside this disposable runner.
+      await instance.evaluate(({session})=>session.fromPartition('xiaohei-incidents').webRequest.onBeforeRequest(
+        {urls:['<all_urls>']},(_details,respond)=>respond({cancel:true})));
+      await reporting.click();
+      await settings.locator('#report-note').filter({hasText:'已发送 0 条'}).waitFor();
+      assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).errorReports,true);
+      await reporting.click();
+      await settings.locator('#report-note').filter({hasText:'已关闭'}).waitFor();
+      assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).errorReports,false);
+      console.log('Reporting disabled on first run, saved only after opt-in and disabled again with transport blocked.');
       await settings.locator('nav [data-page=sound]').click();
       const chooser=settings.locator('#music-mode');
       assert.equal(await chooser.inputValue(),'players');
@@ -326,6 +343,24 @@ async function test(){
         console.log('The installed application reached the live update service and reported current.');
       }
     }
+    assert(await instance.evaluate(({globalShortcut})=>globalShortcut.isRegistered('Ctrl+Alt+T')));
+    const helper=path.join(path.dirname(exe),'resources','app','Selection.exe');
+    const run=require('node:util').promisify(require('node:child_process').execFile);
+    const {stdout}=await run('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-STA','-ExecutionPolicy','Bypass','-File',
+      path.join(__dirname,'translation.ps1'),'-Helper',helper],{timeout:45000,windowsHide:true});
+    console.log(stdout.trim());
+    const translator=await windowFor('translate');
+    await translator.locator('#output').filter({hasText:'中午'}).waitFor({timeout:25000});
+    assert.equal(await translator.locator('#source').inputValue(),'Please send me the document before noon.');
+    await translator.locator('#source').fill('明天会下雨吗？');
+    await translator.locator('#source').press('Enter');
+    await translator.locator('#output').filter({hasText:/rain/i}).waitFor({timeout:25000});
+    await translator.locator('#copy').click();
+    await translator.locator('#state').filter({hasText:'已复制译文'}).waitFor();
+    assert.equal(await instance.evaluate(({clipboard})=>clipboard.readText()),await translator.locator('#output').innerText());
+    await Promise.all([translator.waitForEvent('close'),translator.keyboard.press('Escape')]);
+    assert(!fs.readFileSync(file,'utf8').includes('Please send me'));
+    console.log('Global hotkey, native selection, both offline directions, explicit copy and close passed.');
     assert.deepEqual(errors,[]);
     console.log('Keyboard navigation and dismissal passed.');
   }finally{await instance.close();}
