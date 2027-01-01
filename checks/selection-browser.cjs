@@ -16,7 +16,7 @@ function select(){
   });
 }
 (async()=>{
-  const browser=await chromium.launch({headless:false,channel:'msedge',args:['--force-renderer-accessibility','--disable-background-networking']});
+  const browser=await chromium.launch({headless:false,channel:'msedge',args:['--disable-background-networking']});
   try{
     const context=await browser.newContext({offline:true});
     const page=await context.newPage();
@@ -33,10 +33,13 @@ function select(){
       },text);
       await page.waitForTimeout(350);
       assert.equal(await page.evaluate(()=>document.hasFocus()),true);
-      const item=await select();
-      if(tag==='input')assert(!item.text && item.problem==='unavailable','Protected input was not rejected');
-      else if(item.text)assert.equal(item.text===text,true,'Only the selection may be returned');
-      console.log('Edge selection',tag,item.text===text?'exact match':item.problem);
+      for(const phase of ['first','repeat']){
+        const t0=performance.now();
+        const item=await select();
+        if(tag==='input')assert(!item.text && item.problem==='unavailable','Protected input was not rejected');
+        else if(item.text)assert.equal(item.text===text,true,'Only the selection may be returned');
+        console.log('Edge selection',tag,phase,item.text===text?'exact match':item.problem,Math.round(performance.now()-t0)+' ms');
+      }
     }
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
