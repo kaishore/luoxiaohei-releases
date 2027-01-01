@@ -73,11 +73,11 @@ $form.StartPosition='CenterScreen'
 $form.Size=[Drawing.Size]::new(620,300)
 $form.TopMost=$true
 $box=New-Object Windows.Forms.RichTextBox
-$box.Font=[Drawing.Font]::new('Segoe UI',14)
+$box.Font=[Drawing.Font]::new('Consolas',13)
 $box.AutoWordSelection=$false
 $box.Dock='Fill'
 $expect='Please send me the document before noon.'
-$box.Text="Skip this line.\n     $expect\nSkip this line.".Replace('\n', [Environment]::NewLine)
+$box.Text="Skip this line.\n     $expect     X\nSkip this line.".Replace('\n', [Environment]::NewLine)
 $form.Controls.Add($box)
 try {
   $form.Show()
@@ -105,10 +105,19 @@ try {
   try {
     Pump 120
     Move-ToPoint ($from.X+36) $y
-    Move-ToPoint ($to.X-1) $y
+    # The last glyph at an end-of-line can also select the newline.
+    # Aim inside a fixed width line. Keep the button down until the
+    # editor reports the intended boundary. Never set a range in code.
+    $endX=$to.X
+    Move-ToPoint $endX $y
+    for ($k=0; $k -lt 12 -and $box.SelectedText -cne $expect; $k++) {
+      if ($box.SelectionStart -ne $n) { break }
+      if ($box.SelectionLength -lt $expect.Length) { $endX++ } else { $endX-- }
+      Move-ToPoint $endX $y
+    }
   } finally { [PetDrag]::Button($to.X,$y,$form.Handle,$false) }
   Pump 120
-  Write-Host "Automatic drag selected $($box.SelectedText.Length) characters."
+  Write-Host "Automatic drag selected $($box.SelectedText.Length) characters at $($box.SelectionStart), expected start $n."
   if ($box.SelectedText -cne $expect) { throw "Incorrect mouse selection ($($box.SelectedText.Length) characters)" }
   Check-Focus
   [IO.File]::WriteAllText((Join-Path $Sync 'drag'),"$($to.X) $y")
