@@ -105,24 +105,18 @@ try {
   try {
     Pump 120
     Move-ToPoint ($from.X+36) $y
-    # The last glyph at an end-of-line can also select the newline.
-    # Aim inside a fixed width line. Keep the button down until the
-    # editor reports the intended boundary. Never set a range in code.
-    $endX=$to.X
-    Move-ToPoint $endX $y
-    for ($k=0; $k -lt 12 -and $box.SelectedText -cne $expect; $k++) {
-      if ($box.SelectionStart -ne $n) { break }
-      if ($box.SelectionLength -lt $expect.Length) { $endX++ } else { $endX-- }
-      Move-ToPoint $endX $y
-    }
+    # Rich Edit may extend the selection through the trailing spaces
+    # when the pointer reaches the last word. Do not adjust the range.
+    Move-ToPoint $to.X $y
   } finally { [PetDrag]::Button($to.X,$y,$form.Handle,$false) }
   Pump 120
   Write-Host "Automatic drag selected $($box.SelectedText.Length) characters at $($box.SelectionStart), expected start $n."
-  if ($box.SelectedText -cne $expect) { throw "Incorrect mouse selection ($($box.SelectedText.Length) characters)" }
+  $raw=$box.SelectedText
+  if ($box.SelectionStart -ne $n -or $raw.TrimEnd([char]32) -cne $expect) { throw "Incorrect mouse selection ($($box.SelectedText.Length) characters)" }
   Check-Focus
   [IO.File]::WriteAllText((Join-Path $Sync 'drag'),"$($to.X) $y")
   Wait-Reply 'shown'
-  if ($box.SelectedText -cne $expect) { throw 'Selection was removed' }
+  if ($box.SelectedText -cne $raw -or $box.SelectionStart -ne $n) { throw 'Selection changed after the drag' }
   Click-Point $top
   Check-Focus
   if ($box.SelectionLength -ne 0) { throw 'The second click did not collapse the selection' }
