@@ -20,6 +20,12 @@ public static class PetDrag {
     Point p;
     return GetCursorPos(out p) && p.X==x && p.Y==y && GetAncestor(WindowFromPoint(p),2)==target;
   }
+  public static string Inspect(int x,int y,IntPtr target) {
+    Point p;
+    if (!GetCursorPos(out p)) return "cursor unavailable";
+    return String.Format("cursor=({0},{1}) focused={2} overEditor={3}",p.X,p.Y,
+      GetForegroundWindow()==target, GetAncestor(WindowFromPoint(p),2)==target);
+  }
   public static void Button(int x,int y,IntPtr target,bool down) {
     if (down && !Hit(x,y,target))
       throw new Exception("Not over the fixture");
@@ -40,7 +46,7 @@ function Confirm-Target([int]$x, [int]$y, [string]$step) {
     if ([PetDrag]::Hit($x,$y,$form.Handle)) { return }
     Pump 50
   }
-  throw "Fixture hit test failed for $step. Visible=$([PetDrag]::IsWindowVisible($form.Handle)) target=$x,$y"
+  throw "Fixture hit test failed for $step. Visible=$([PetDrag]::IsWindowVisible($form.Handle)) target=$x,$y $([PetDrag]::Inspect($x,$y,$form.Handle))"
 }
 function Click-Point([Drawing.Point]$p) {
   Move-ToPoint $p.X $p.Y
@@ -71,7 +77,7 @@ $box.Font=[Drawing.Font]::new('Segoe UI',14)
 $box.AutoWordSelection=$false
 $box.Dock='Fill'
 $expect='Please send me the document before noon.'
-$box.Text="Skip this line.\n$expect\nSkip this line.".Replace('\n', [Environment]::NewLine)
+$box.Text="Skip this line.\n     $expect\nSkip this line.".Replace('\n', [Environment]::NewLine)
 $form.Controls.Add($box)
 try {
   $form.Show()
@@ -81,7 +87,9 @@ try {
   Write-Host "Automatic fixture visible=$([PetDrag]::IsWindowVisible($form.Handle))"
   $top=$box.PointToScreen([Drawing.Point]::new(16,9))
   Click-Point $top
-  $form.TopMost=$false
+  # The settings panel is itself always on top. Keep this editor on
+  # the same level until the outside-click assertion has completed.
+  $form.BringToFront()
   Pump 160
   $seq=[PetDrag]::GetClipboardSequenceNumber()
   Check-Focus
@@ -92,13 +100,15 @@ try {
   $y=$from.Y+9
   Move-ToPoint ($from.X+1) $y
   Confirm-Target ($from.X+1) $y "drag"
+  Write-Host "Automatic drag origin verified. $([PetDrag]::Inspect(($from.X+1),$y,$form.Handle))"
   [PetDrag]::Button(($from.X+1),$y,$form.Handle,$true)
   try {
     Pump 120
     Move-ToPoint ($from.X+36) $y
-    Move-ToPoint $to.X $y
+    Move-ToPoint ($to.X-1) $y
   } finally { [PetDrag]::Button($to.X,$y,$form.Handle,$false) }
   Pump 120
+  Write-Host "Automatic drag selected $($box.SelectedText.Length) characters."
   if ($box.SelectedText -cne $expect) { throw "Incorrect mouse selection ($($box.SelectedText.Length) characters)" }
   Check-Focus
   [IO.File]::WriteAllText((Join-Path $Sync 'drag'),"$($to.X) $y")

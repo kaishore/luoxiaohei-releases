@@ -35,7 +35,22 @@ function select(){
       assert.equal(await page.evaluate(()=>document.hasFocus()),true);
       for(const phase of ['first','repeat']){
         const t0=performance.now();
+        const before=await page.locator(tag).evaluate((el,sample)=>{
+          const selected=el.tagName==='P'?getSelection().toString():el.value.slice(el.selectionStart,el.selectionEnd);
+          return document.hasFocus() && selected===sample;
+        },text);
+        assert(before,'Edge fixture selection was lost');
         const item=await select();
+        if(tag!=='input' && item.text!==text){
+          // Never print any captured text, including failure cases. Sample
+          // the same selection again to separate a cold start from no provider.
+          const describe=it=>it.text===text?'match':it.text?'unexpected text':it.problem||'unknown';
+          const elapsed=Math.round(performance.now()-t0);
+          await page.waitForTimeout(180);
+          const focused=await page.evaluate(()=>document.hasFocus());
+          const next=focused?describe(await select()):'focus moved';
+          console.log('Edge mismatch',tag,phase,describe(item),elapsed,'ms','second probe',next);
+        }
         if(tag==='input')assert(!item.text && item.problem==='unavailable','Protected input was not rejected');
         else assert.equal(item.text===text,true,'Only the selection may be returned');
         console.log('Edge selection',tag,phase,item.text===text?'exact match':item.problem,Math.round(performance.now()-t0)+' ms');
