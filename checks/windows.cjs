@@ -319,6 +319,14 @@ async function test(){
       assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).errorReports,false);
       console.log('Reporting disabled on first run, saved only after opt-in and disabled again with transport blocked.');
       await settings.locator('nav [data-page=sound]').click();
+      await settings.locator('#sample').evaluate(el=>{el.muted=true;});
+      await settings.locator('#sound').check();
+      await settings.locator('#preview').click();
+      await settings.waitForFunction(()=>{
+        const el=document.querySelector('#sample');
+        return el.muted && el.readyState>=2 && el.currentTime>0 && el.currentSrc.endsWith('/cat_meow.m4a');
+      },null,{timeout:5000});
+      console.log('Local sound preview advanced in the installed settings window.');
       const chooser=settings.locator('#music-mode');
       assert.equal(await chooser.inputValue(),'players');
       await chooser.selectOption('off');
@@ -346,7 +354,7 @@ async function test(){
     assert(await instance.evaluate(({globalShortcut})=>globalShortcut.isRegistered('Ctrl+Alt+T')));
     const helper=path.join(path.dirname(exe),'resources','app','Selection.exe');
     const run=require('node:util').promisify(require('node:child_process').execFile);
-    const {stdout}=await run('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-STA','-ExecutionPolicy','Bypass','-File',
+    const {stdout}=await run('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',
       path.join(__dirname,'translation.ps1'),'-Helper',helper],{timeout:45000,windowsHide:true});
     console.log(stdout.trim());
     const translator=await windowFor('translate');

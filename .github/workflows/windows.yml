@@ -30,9 +30,7 @@ permissions:
   contents: read
 jobs:
   install:
-    if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private && github.actor == 'kaishore' && !inputs.published && inputs.version == '2.0.0' && inputs.asset == '981726241' && inputs.sha256 == '2fc3df71a0ee25bc9263c3806188f6b6c8c2877cff7b9de20e2351a610e6ea79' && (inputs.baseline_asset == '' || inputs.baseline_asset == '979550142')
-    permissions:
-      contents: write
+    if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private
     runs-on: windows-2025
     timeout-minutes: 12
     env:
@@ -43,29 +41,112 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Retrieve approved native selection check
+      - name: Download and match the approved build
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ inputs.asset }}
+          DIGEST: ${{ inputs.sha256 }}
+          BASELINE_ASSET: ${{ inputs.baseline_asset }}
         run: |
-          $file=Join-Path $env:RUNNER_TEMP 'selection.exe'
+          if ($env:ASSET -notmatch '^[0-9]+$' -or $env:DIGEST -notmatch '^[a-f0-9]{64}$' -or $env:PET_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release coordinates' }
+          $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET"
           $headers = @{ Authorization="Bearer $env:GH_TOKEN"; Accept='application/octet-stream' }
-          Invoke-WebRequest -Uri 'https://api.github.com/repos/kaishore/luoxiaohei-releases/releases/assets/981796451' -Headers $headers -OutFile $file
-          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '6db20bbccc06fd14109fc3f582df557c4436b855cf0ef87b247201034500aa22') { throw 'Wrong native reader' }
-      - name: Check native selection and password rejection
+          Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $file
+          $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+          if ($actual -ne $env:DIGEST) { throw 'Installer digest mismatch' }
+          Write-Host "Verified Windows installer $actual"
+          if ($env:BASELINE_ASSET) {
+            if ($env:BASELINE_ASSET -notmatch '^[0-9]+$') { throw 'Invalid baseline asset' }
+            $legacy = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
+            $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:BASELINE_ASSET"
+            Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $legacy
+          }
+      - name: Prepare isolated UI verification
         shell: pwsh
         run: |
-          $file=Join-Path $env:RUNNER_TEMP 'selection.exe'
-          powershell.exe -NoProfile -NonInteractive -STA -File checks/translation.ps1 -Helper $file -NativeOnly
-          if ($LASTEXITCODE -ne 0) { throw 'Selection validation failed' }
-      - name: Check isolated Edge selection
-        if: always()
-        shell: pwsh
-        run: |
-          $file=Join-Path $env:RUNNER_TEMP 'selection.exe'
-          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '6db20bbccc06fd14109fc3f582df557c4436b855cf0ef87b247201034500aa22') { throw 'Wrong native reader' }
           npm install --prefix $env:RUNNER_TEMP --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
           if ($LASTEXITCODE -ne 0) { throw 'Browser test dependency unavailable' }
-          $env:NODE_PATH=Join-Path $env:RUNNER_TEMP 'node_modules'
-          node checks/selection-browser.cjs $file
+          "NODE_PATH=$(Join-Path $env:RUNNER_TEMP 'node_modules')" >> $env:GITHUB_ENV
+      - name: Exercise the previous release on an isolated profile
+        if: inputs.upgrade
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
+          if (!(Test-Path $old)) {
+            $uri = 'https://github.com/kaishore/luoxiaohei-releases/releases/download/v1.0.0/Luoxiaohei-1.0.0-Windows-x64-Setup.exe'
+            curl.exe --fail --silent --show-error --location --retry 2 --max-time 360 --proto '=https' --proto-redir '=https' -o $old $uri
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download the 1.0.0 baseline' }
+          }
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '735aff1b96a35788188425b0ee83a149fa68871deeed3ee2391f521ecf276f20') { throw 'Could not verify the 1.0.0 baseline' }
+          $oldJob = Start-Process -PassThru -Wait $old -ArgumentList '/S'
+          if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 1.0.0 baseline' }
+          $env:PET_EXE = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion\current\XiaoheiCompanion.exe'
+          $env:TEST_UPGRADE = 'yes'
+          node checks/windows.cjs previous
+          if ($LASTEXITCODE -ne 0) { throw 'Could not confirm the previous profile' }
+          'TEST_UPGRADE=yes' >> $env:GITHUB_ENV
+      - name: Install and verify registration
+        id: setup
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
+          $program = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion'
+          $app = Join-Path $program 'current\XiaoheiCompanion.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) '罗小黑.lnk'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.kaishore.xiaohei.companion'
+          if ($env:TEST_UPGRADE -eq 'yes') {
+            # Keep the previous executable readable but temporarily unavailable for exclusive writes.
+            $lock = [IO.File]::Open($app, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            try {
+              $job = Start-Process -PassThru -FilePath $file -ArgumentList '/S'
+              $found = $false
+              for ($n = 0; $n -lt 600 -and !$job.HasExited; $n++) {
+                $mutex = $null
+                if ([Threading.Mutex]::TryOpenExisting('Local\XiaoheiCompanion.Install', [ref] $mutex)) {
+                  $mutex.Dispose()
+                  $found = $true
+                  break
+                }
+                Start-Sleep -Milliseconds 20
+              }
+              if (!$found) { throw 'Installer never reached its operation guard' }
+              Start-Sleep -Milliseconds 1200
+              Write-Host "Transient lock held for 1200 ms after setup initialization. Early exit = $($job.HasExited)"
+              if ($job.HasExited) { throw 'Setup exited before the temporary lock cleared' }
+            } finally {
+              $lock.Dispose()
+            }
+            if (!$job.WaitForExit(240000)) { throw 'Upgrade timed out' }
+          } else {
+            $job = Start-Process -PassThru -Wait -FilePath $file -ArgumentList '/S'
+          }
+          if ($job.ExitCode -ne 0 -or !(Test-Path $app) -or !(Test-Path $link)) { throw "Install failed with $($job.ExitCode)" }
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayName -ne '罗小黑' -or $entry.DisplayVersion -ne $env:PET_VERSION -or $entry.InstallLocation -ne $program) { throw 'Incorrect application registration' }
+          "PET_EXE=$app" >> $env:GITHUB_ENV
+          "PET_ROOT=$program" >> $env:GITHUB_ENV
+          "PET_LINK=$link" >> $env:GITHUB_ENV
+          "PET_UNKEY=$key" >> $env:GITHUB_ENV
+          Write-Host 'Verified app, Start menu shortcut, version and uninstall registration.'
+      - name: Verify browser selection with default accessibility settings
+        shell: pwsh
+        run: |
+          $reader = Join-Path (Split-Path -Parent $env:PET_EXE) 'resources/app/Selection.exe'
+          node checks/selection-browser.cjs $reader
           if ($LASTEXITCODE -ne 0) { throw 'Browser selection failed' }
+      - name: Exercise installed app
+        shell: pwsh
+        run: |
+          node checks/windows.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Installed interaction failure' }
+      - name: Uninstall and verify cleanup
+        if: always() && steps.setup.outcome == 'success'
+        shell: pwsh
+        run: |
+          $uninstaller = Join-Path $env:PET_ROOT 'Uninstall.exe'
+          $job = Start-Process -PassThru -Wait -FilePath $uninstaller -ArgumentList '/S'
+          for ($n = 0; $n -lt 80 -and (Test-Path $env:PET_EXE); $n++) { Start-Sleep -Milliseconds 250 }
+          if ($job.ExitCode -ne 0 -or (Test-Path $env:PET_EXE) -or (Test-Path $env:PET_LINK) -or (Test-Path $env:PET_UNKEY)) { throw 'Windows uninstall incomplete' }
+          Write-Host 'Verified uninstall and removal of application, Start menu shortcut and registration.'

@@ -37,7 +37,7 @@ function select(){
         const t0=performance.now();
         const item=await select();
         if(tag==='input')assert(!item.text && item.problem==='unavailable','Protected input was not rejected');
-        else if(item.text)assert.equal(item.text===text,true,'Only the selection may be returned');
+        else assert.equal(item.text===text,true,'Only the selection may be returned');
         console.log('Edge selection',tag,phase,item.text===text?'exact match':item.problem,Math.round(performance.now()-t0)+' ms');
       }
     }
