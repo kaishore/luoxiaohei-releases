@@ -147,6 +147,29 @@ jobs:
         if: always() && steps.setup.outcome == 'success'
         shell: pwsh
         run: |
+          # Electron can finish closing its UI while a renderer still owns
+          # the executable. Require the same exclusive access as NSIS before
+          # exercising a single, ordinary uninstall of a stopped app.
+          $exitTimer = [Diagnostics.Stopwatch]::StartNew()
+          $retries = 0
+          do {
+            $owned = @(Get-Process -Name XiaoheiCompanion -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -eq $env:PET_EXE })
+            $errorNumber = 0
+            try {
+              $handle = [IO.File]::Open($env:PET_EXE, 'Open', 'Write', 'None')
+              $handle.Dispose()
+            } catch {
+              $errorNumber = $_.Exception.GetBaseException().HResult
+            }
+            if ($retries -eq 0 -or $retries % 10 -eq 0 -or !$errorNumber) {
+              Write-Host "App exit probe after $($exitTimer.ElapsedMilliseconds) ms processes=$($owned.Count) exclusiveOpenError=$errorNumber"
+            }
+            if (!$owned.Count -and !$errorNumber) { break }
+            if ($exitTimer.ElapsedMilliseconds -ge 20000) { throw 'Application did not release its executable after quitting' }
+            $retries++
+            Start-Sleep -Milliseconds 200
+          } while ($true)
           $uninstaller = Join-Path $env:PET_ROOT 'Uninstall.exe'
           $job = Start-Process -PassThru -Wait -FilePath $uninstaller -ArgumentList '/S'
           # NSIS can finish the original process before its temporary
