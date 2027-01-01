@@ -9,7 +9,7 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
-const baseline='2.1.0';
+const baseline='3.0.0';
 const note={id:'upgrade-test',text:'明天下午三点到四点半，读书会',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
 const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
@@ -83,7 +83,7 @@ async function test(){
       assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
       verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 2.1.0 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 3.0.0 installation.');
       return;
     }
     if(upgrade){
@@ -436,11 +436,33 @@ async function test(){
     assert.equal(await calendar.evaluate(()=>document.activeElement.id),'calendar-search');
     await calendar.keyboard.insertText('读书会');
     assert.equal(await calendar.locator('#list li').count(),5);
+    const pickMeetings=async()=>{
+      await calendar.locator('#multi').click();
+      await calendar.locator('#pick-all').click();
+      assert.equal(await calendar.locator('#bulk-list input:checked').count(),5);
+    };
+    const tomorrow=ms=>{
+      const d=new Date(ms);
+      d.setDate(d.getDate()+1);
+      return d.getTime();
+    };
+    const moved=created.map(n=>({...n,at:tomorrow(n.at),end:tomorrow(n.end)}));
+    await pickMeetings();
+    await calendar.locator('#bulk-move').click();
+    assert.equal(await calendar.locator('#bulk-list .changed-date').count(),5);
+    await calendar.locator('#apply-bulk').filter({hasText:'改期 5 项'}).click();
+    await calendar.locator('#notice').filter({hasText:'5 项已改期'}).waitFor();
+    assert.deepEqual(read().journalItems,[...before,...moved]);
     await calendar.locator('#undo').click();
+    await calendar.locator('#sync').filter({hasText:'保存中'}).waitFor({state:'hidden'});
+    assert.deepEqual(read().journalItems,[...before,...created]);
+    await pickMeetings();
+    await calendar.locator('#bulk-delete').click();
+    await calendar.locator('#apply-bulk').filter({hasText:'删除 5 项'}).click();
     assert.deepEqual(await savedCount(before.length),before);
     assert.equal(await field.textContent(),note.text);
     assert.equal(await instance.evaluate(({clipboard})=>clipboard.readText()),clipboardBefore);
-    console.log('Verified notebook selection, time range, five saved weekly meetings, seven days, search, group undo and unchanged clipboard.');
+    console.log('Verified notebook selection, time range, five saved weekly meetings, seven days, search, five moved meetings, exact bulk undo, bulk deletion and unchanged clipboard.');
     assert.deepEqual(errors,[]);
     console.log('Keyboard navigation and dismissal passed.');
   }finally{await instance.close();}
