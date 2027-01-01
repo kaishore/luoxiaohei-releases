@@ -1,12 +1,22 @@
-# 罗小黑桌宠 2.0.0
+# 罗小黑桌宠 2.1.0
 
-[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v2.0.0/Luoxiaohei-2.0.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v2.0.0/Luoxiaohei-2.0.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/2.0.0.sha256)
+[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v2.1.0/Luoxiaohei-2.1.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v2.1.0/Luoxiaohei-2.1.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/2.1.0.sha256)
 
-**已有 1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
+**已有 2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
 
-**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 2.0.0。保留原有设置和存档即可。
+**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 2.1.0。保留原有设置和存档即可。
 
-## 选中文字，直接翻译
+## 在选区旁看译文
+
+1. Mac 点屏幕顶部菜单栏里的爪印，Windows 在托盘右键点小黑，选择「自动划词翻译…」。也可以在翻译窗口底部点「自动划词设置」。
+2. 打开「自动划词翻译」。Mac 首次开启时，请在「系统设置 → 隐私与安全性 → 辅助功能」中允许「小黑划词」。授权后，等开关下方显示「已开启」再划词。如果没有弹出提示，可在开关下方点「打开辅助功能设置」。
+3. 在支持的应用中拖选一句中英文，或双击一个单词。松开鼠标就能在选区旁看译文。原窗口保留焦点，点别处就能收起。
+
+![在测试文稿里选中英文，旁边出现中文译文](images/selection-2.1.png)
+
+自动划词默认关闭。开启后，选区只在本机处理。点「复制译文」才会写入剪贴板。小黑会跳过应用标记的密码框，在小黑录屏期间暂停。图片中的文字或应用未提供的选区无法自动取词。
+
+## 手动翻译
 
 在随手记里选中一个词或一句话，点「翻译」。小黑会自动识别中文和英文，在本机翻译，断网也能用。
 
@@ -30,7 +40,7 @@
 
 ## 可选的异常上报
 
-「设置 → 系统 → 自动上报异常」默认关闭。开启后遇到异常，小黑会自动发送应用版本、系统平台、功能、异常类别、错误类型和脚本位置。可以随时关闭。
+「设置 → 系统 → 隐私 → 自动上报异常」默认关闭。开启后遇到异常，小黑会自动发送应用版本、系统平台、功能、异常类别、错误类型和脚本位置。可以随时关闭。
 
 不发送错误原文、堆栈、笔记、剪贴板、选中文字、译文、账号或设备标识。接收服务只保留按天汇总的计数，保留 30 天。
 
@@ -81,8 +91,8 @@
 
 - **macOS 13 及以上**　适用于 Apple 芯片和 Intel。打开 DMG，把「罗小黑」拖到「应用程序」，再从那里启动。本版使用本地签名，未经 Apple 公证。更新后如果跟随键位或录屏失效，请检查系统对应的权限。
 - **Windows 10 / 11 x64**　运行 EXE，安装后从开始菜单打开「罗小黑」。若提示文件被占用，请从任务栏通知区域退出小黑，稍等几秒再安装。安装包未做 Authenticode 签名。
-- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/2.0.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
+- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/2.1.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
 
-[2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
+[2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
 
 「罗小黑」角色版权归北京寒木春华动画技术有限公司所有。本软件是非官方粉丝作品，与版权方无关，永久免费。
