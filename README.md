@@ -1,10 +1,22 @@
-# 罗小黑桌宠 3.0.0
+# 罗小黑桌宠 3.1.0
 
-[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.0.0/Luoxiaohei-3.0.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.0.0/Luoxiaohei-3.0.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.0.0.sha256)
+[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.1.0/Luoxiaohei-3.1.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.1.0/Luoxiaohei-3.1.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.1.0.sha256)
 
-**已有 2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
+**已有 3.0.0、2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
 
-**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.0.0。保留原有设置和存档即可。
+**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.1.0。保留原有设置和存档即可。
+
+## 把几场读书会一起改期
+
+临时有事，接下来的四次读书会都要往后挪一天。在「日程」搜「读书会」，点「多选」，只勾要改的四场。点「改期」后选「推迟一天」，逐项核对新旧时间。出现重叠提示时，点「查看重叠」或「逐项查看」就能找到对应的安排。
+
+点「改期 4 项」一次保存。如果改错了，点「撤销」，四场都会恢复原来的时间。
+
+![核对四次读书会的原定和改后时间](images/plan-3.1.png)
+
+- **待办**　多选未完成的待办，可以一起完成。选中没有截止时间的待办时，可给所选待办设同一个截止时间。提前完成后又标为未完成，尚未到点的提醒会恢复，错过的提醒不会补发。
+- **到期提醒**　多选后可以一起推迟 10 分钟，或只关闭本次提醒。截止时间和完成状态都不变。小窗口打开后就能看到到期事项。
+- **搜索**　清空搜索时复用已有条目，长列表恢复得更快。
 
 ## 一条笔记，安排四次读书会
 
@@ -14,7 +26,7 @@
 
 ![日程和待办的七天视图](images/plan-3.0.png)
 
-[看 21 秒演示](https://xiaohei.kaishore.xyz/demo/plan.mp4?v=3.0.0)
+[看 31 秒演示](https://xiaohei.kaishore.xyz/demo/plan.mp4?v=3.1.0)
 
 只需截止时间时，可以在选中笔记后点「待办」。新建日程或有截止时间的未完成待办时，支持每天、周一至周五、每周、每两周和每月重复，总共 2 到 52 次，包含第一次。每次各占一项，日程和待办共可保存 500 项。剩余位置不够时会提示减少次数。
 
@@ -103,8 +115,8 @@
 
 - **macOS 13 及以上**　适用于 Apple 芯片和 Intel。打开 DMG，把「罗小黑」拖到「应用程序」，再从那里启动。本版使用本地签名，未经 Apple 公证。更新后如果跟随键位或录屏失效，请检查系统对应的权限。
 - **Windows 10 / 11 x64**　运行 EXE，安装后从开始菜单打开「罗小黑」。若提示文件被占用，请从任务栏通知区域退出小黑，稍等几秒再安装。安装包未做 Authenticode 签名。
-- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.0.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
+- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.1.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
 
-[3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
+[3.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.1.0) · [3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
 
 「罗小黑」角色版权归北京寒木春华动画技术有限公司所有。本软件是非官方粉丝作品，与版权方无关，永久免费。
