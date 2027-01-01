@@ -1,10 +1,22 @@
-# 罗小黑桌宠 2.1.0
+# 罗小黑桌宠 3.0.0
 
-[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v2.1.0/Luoxiaohei-2.1.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v2.1.0/Luoxiaohei-2.1.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/2.1.0.sha256)
+[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.0.0/Luoxiaohei-3.0.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.0.0/Luoxiaohei-3.0.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.0.0.sha256)
 
-**已有 2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
+**已有 2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
 
-**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 2.1.0。保留原有设置和存档即可。
+**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.0.0。保留原有设置和存档即可。
+
+## 一条笔记，安排四次读书会
+
+1. 在「随手记」里选中「明天下午三点到四点半，读书会」，点「日程」。核对建议的日期和时间，点一下就能填入开始和结束时间。标题可以只留「读书会」，原笔记不变。
+2. 在「重复」里选「每周」，填 4 次，展开「查看日期」。时间重叠会有提示。点「保存 4 项」，之后可以单独修改每次安排。刚保存时也可以整组撤销。
+3. 点「七天」查看从所选日期开始的一周。在日程里搜「读书会」可以看见全部四次。按 Esc 清空搜索，回到原先选中的日期。
+
+![日程和待办的七天视图](images/plan-3.0.png)
+
+[看 21 秒演示](https://xiaohei.kaishore.xyz/demo/plan.mp4?v=3.0.0)
+
+只需截止时间时，可以在选中笔记后点「待办」。新建日程或有截止时间的未完成待办时，支持每天、周一至周五、每周、每两周和每月重复，总共 2 到 52 次，包含第一次。每次各占一项，日程和待办共可保存 500 项。剩余位置不够时会提示减少次数。
 
 ## 在选区旁看译文
 
@@ -91,8 +103,8 @@
 
 - **macOS 13 及以上**　适用于 Apple 芯片和 Intel。打开 DMG，把「罗小黑」拖到「应用程序」，再从那里启动。本版使用本地签名，未经 Apple 公证。更新后如果跟随键位或录屏失效，请检查系统对应的权限。
 - **Windows 10 / 11 x64**　运行 EXE，安装后从开始菜单打开「罗小黑」。若提示文件被占用，请从任务栏通知区域退出小黑，稍等几秒再安装。安装包未做 Authenticode 签名。
-- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/2.1.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
+- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.0.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
 
-[2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
+[3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
 
 「罗小黑」角色版权归北京寒木春华动画技术有限公司所有。本软件是非官方粉丝作品，与版权方无关，永久免费。
