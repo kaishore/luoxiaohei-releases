@@ -368,6 +368,17 @@ async function test(){
     await translator.locator('#copy').click();
     await translator.locator('#state').filter({hasText:'已复制译文'}).waitFor();
     assert.equal(await instance.evaluate(({clipboard})=>clipboard.readText()),await translator.locator('#output').innerText());
+    await translator.getByRole('button',{name:'自动划词设置'}).click();
+    const opened=await windowFor('settings');
+    const toggle=opened.locator('#auto-selection');
+    await toggle.waitFor({state:'visible'});
+    assert(!await toggle.isChecked() && await toggle.isEnabled());
+    assert.equal(await opened.locator('body').getAttribute('data-page'),'notes');
+    assert.equal(await instance.evaluate(({BrowserWindow})=>BrowserWindow.getFocusedWindow()?.webContents.getURL().endsWith('/settings.html')),true);
+    console.log('Automatic selection settings link brought the switch into focus without enabling it.');
+    await instance.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(
+      w=>w.webContents.getURL().endsWith('/translate.html')).focus());
+    await translator.waitForFunction(()=>document.hasFocus());
     // The renderer closes on keydown. Send the complete keystroke from
     // Windows so keyup does not depend on the lifetime of the closed page.
     const translatorHandle=await instance.evaluate(({BrowserWindow})=>{
