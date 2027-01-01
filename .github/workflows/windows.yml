@@ -30,7 +30,9 @@ permissions:
   contents: read
 jobs:
   install:
-    if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    if: github.repository == 'kaishore/luoxiaohei-releases' && github.ref == 'refs/heads/main' && !github.event.repository.private && github.actor == 'kaishore' && !inputs.published && inputs.version == '2.0.0' && inputs.asset == '981838738' && inputs.sha256 == 'be9e43917dc0a9295e70521910633bf6aecbc8e78b27fabb2566e9dea0b57e51' && (inputs.baseline_asset == '' || inputs.baseline_asset == '979550142')
+    permissions:
+      contents: write
     runs-on: windows-2025
     timeout-minutes: 12
     env:
