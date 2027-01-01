@@ -32,6 +32,8 @@ function Pump-Messages([int]$Millis) {
 $form = New-Object Windows.Forms.Form
 $form.Text = 'Selected text test'
 $form.Width = 600
+$form.StartPosition = 'CenterScreen'
+$form.TopMost = $true
 $text = New-Object Windows.Forms.TextBox
 $text.Dock = 'Top'
 $form.Controls.Add($text)
@@ -43,7 +45,10 @@ function Select-Example([string]$Example) {
   $text.Select(5,$Example.Length)
   Pump-Messages 150
   if ((!$text.Focused -and !$text.IsKeyboardFocused) -or [PetSelection]::GetForegroundWindow() -ne $form.Handle -or $text.SelectedText -cne $Example) {
-    throw 'Synthetic editor does not have foreground focus and the expected selection'
+    $foreground = [PetSelection]::GetForegroundWindow() -eq $form.Handle
+    $focused = $text.Focused -or $text.IsKeyboardFocused
+    $matched = $text.SelectedText -ceq $Example
+    throw "Unexpected editor state for $($text.GetType().FullName). Foreground=$foreground focused=$focused selected=$matched"
   }
 }
 function Read-Example {
@@ -75,6 +80,17 @@ function Assert-Match {
 }
 try {
   $form.Show()
+  Pump-Messages 200
+  # The installed app can still own foreground input. Activate only the
+  # disposable test form using a real click, just as for the companion.
+  $initial = [PetSelection]::GetForegroundWindow() -eq $form.Handle
+  $point = $text.PointToScreen([Drawing.Point]::new(24, 8))
+  & (Join-Path $PSScriptRoot 'press.ps1') $point.X $point.Y ($form.Handle.ToInt64()) | Out-Null
+  Pump-Messages 200
+  $form.TopMost = $false
+  Pump-Messages 150
+  if ([PetSelection]::GetForegroundWindow() -ne $form.Handle) { throw 'Synthetic editor did not receive the click' }
+  Write-Host "Editor foreground before click=$initial after click=True"
   $seq = [PetSelection]::GetClipboardSequenceNumber()
   # The classic edit provider may omit TextPattern. It must never yield
   # surrounding text or disturb the clipboard in that case.
