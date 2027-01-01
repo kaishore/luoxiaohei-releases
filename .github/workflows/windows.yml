@@ -149,6 +149,24 @@ jobs:
         run: |
           $uninstaller = Join-Path $env:PET_ROOT 'Uninstall.exe'
           $job = Start-Process -PassThru -Wait -FilePath $uninstaller -ArgumentList '/S'
-          for ($n = 0; $n -lt 80 -and (Test-Path $env:PET_EXE); $n++) { Start-Sleep -Milliseconds 250 }
-          if ($job.ExitCode -ne 0 -or (Test-Path $env:PET_EXE) -or (Test-Path $env:PET_LINK) -or (Test-Path $env:PET_UNKEY)) { throw 'Windows uninstall incomplete' }
+          # NSIS can finish the original process before its temporary
+          # uninstaller removes the Start menu entry and registration.
+          $wait = [Diagnostics.Stopwatch]::StartNew()
+          do {
+            $app = Test-Path $env:PET_EXE
+            $link = Test-Path $env:PET_LINK
+            $key = Test-Path $env:PET_UNKEY
+            $current = Test-Path (Join-Path $env:PET_ROOT 'current')
+            $previous = Test-Path (Join-Path $env:PET_ROOT 'previous')
+            if (!$app -and !$link -and !$key -and !$current -and !$previous) { break }
+            if ($wait.ElapsedMilliseconds -ge 20000 -or $job.ExitCode -ne 0) { break }
+            Start-Sleep -Milliseconds 250
+          } while ($true)
+          Write-Host "Cleanup status after $($wait.ElapsedMilliseconds) ms exit=$($job.ExitCode) app=$app link=$link key=$key current=$current previous=$previous"
+          if ($job.ExitCode -ne 0 -or $app -or $link -or $key -or $current -or $previous) {
+            $left = @(Get-ChildItem -File -Recurse $env:PET_ROOT -ErrorAction SilentlyContinue)
+            Write-Host "Remaining file count $($left.Count)"
+            $left | Select-Object -First 12 | ForEach-Object { Write-Host "Remaining file $($_.Name)" }
+            throw 'Windows uninstall incomplete'
+          }
           Write-Host 'Verified uninstall and removal of application, Start menu shortcut and registration.'
