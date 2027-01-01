@@ -9,8 +9,8 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
-const baseline='2.0.0';
-const note={id:'upgrade-test',text:'小黑的测试便签',format:'',pin:true,updated:1798257600000};
+const baseline='2.1.0';
+const note={id:'upgrade-test',text:'明天下午三点到四点半，读书会',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
 const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
 const fixture={focusMinutes:37,automaticUpdates:false,notePages:[note],journalItems:[task,linked]};
@@ -83,12 +83,12 @@ async function test(){
       assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
       verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 2.0.0 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 2.1.0 installation.');
       return;
     }
     if(upgrade){
-      await guide.locator('#chapters .on').filter({hasText:'划词翻译'}).waitFor();
-      assert.equal(await guide.locator('#try').getAttribute('data-target'),'translate');
+      await guide.locator('#chapters .on').filter({hasText:'日程和待办'}).waitFor();
+      assert.equal(await guide.locator('#try').getAttribute('data-target'),'calendar');
       await guide.locator('#pet-lessons').click();
       await guide.getByRole('button',{name:'他会做的事',exact:true}).click();
       await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
@@ -100,6 +100,8 @@ async function test(){
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
     await guide.locator('#work-lessons').click();
     assert.equal(await guide.locator('#chapters button').count(),10);
+    await guide.getByRole('button',{name:'日程和待办',exact:true}).click();
+    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-plan.mp4') && v.duration===21 && v.currentTime>0;});
     await guide.getByRole('button',{name:'划词翻译',exact:true}).click();
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-translate.mp4') && v.currentTime>0;});
     await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
@@ -395,6 +397,50 @@ async function test(){
       win=>win.webContents.getURL().endsWith('/translate.html'))));
     assert(!fs.readFileSync(file,'utf8').includes('Please send me'));
     console.log('Global hotkey, native selection, both offline directions, explicit copy and close passed.');
+    const before=read().journalItems;
+    const clipboardBefore=await instance.evaluate(({clipboard})=>clipboard.readText());
+    await opened.locator('[data-command=journal]').click();
+    const notebook=await windowFor('journal'),field=notebook.locator('#journal-text');
+    if(upgrade)await field.filter({hasText:note.text}).waitFor();
+    await field.focus();
+    if(!upgrade){
+      await notebook.keyboard.press('Control+a');
+      await notebook.keyboard.insertText(note.text);
+    }
+    await notebook.keyboard.press('Control+a');
+    await notebook.locator('#plan-event').click();
+    const calendar=await windowFor('planner');
+    await calendar.locator('#suggest').filter({hasText:'16:30'}).click();
+    assert.equal(await calendar.locator('#start').inputValue(),'15:00');
+    assert.equal(await calendar.locator('#end').inputValue(),'16:30');
+    await calendar.locator('#suggest').filter({hasText:'标题只留'}).click();
+    assert.equal(await calendar.locator('#subject').inputValue(),'读书会');
+    await calendar.locator('#repeat').selectOption('weekly');
+    await calendar.locator('#repeat-count').fill('5');
+    await calendar.locator('#save-entry').filter({hasText:'保存 5 项'}).click();
+    await calendar.locator('#editor').waitFor({state:'hidden'});
+    const savedCount=async count=>{
+      for(let attempt=0;attempt<80;attempt++){
+        const entries=read().journalItems;
+        if(entries.length===count)return entries;
+        await pause(40);
+      }
+      throw Error('The expected agenda was not saved');
+    };
+    const created=(await savedCount(before.length+5)).slice(before.length);
+    assert.equal(new Set(created.map(n=>n.id)).size,5);
+    assert(created.every(n=>n.text==='读书会' && n.end-n.at===5400000));
+    await calendar.locator('#seven-days').click();
+    assert.equal(await calendar.locator('#list li').filter({hasText:'读书会'}).count(),1);
+    await calendar.keyboard.press('Control+f');
+    assert.equal(await calendar.evaluate(()=>document.activeElement.id),'calendar-search');
+    await calendar.keyboard.insertText('读书会');
+    assert.equal(await calendar.locator('#list li').count(),5);
+    await calendar.locator('#undo').click();
+    assert.deepEqual(await savedCount(before.length),before);
+    assert.equal(await field.textContent(),note.text);
+    assert.equal(await instance.evaluate(({clipboard})=>clipboard.readText()),clipboardBefore);
+    console.log('Verified notebook selection, time range, five saved weekly meetings, seven days, search, group undo and unchanged clipboard.');
     assert.deepEqual(errors,[]);
     console.log('Keyboard navigation and dismissal passed.');
   }finally{await instance.close();}
