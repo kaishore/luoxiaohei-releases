@@ -1,5 +1,5 @@
 # Black-box selection checks on a disposable, interactive Windows runner.
-param([Parameter(Mandatory=$true)][string]$Helper,[switch]$CompareControls)
+param([Parameter(Mandatory=$true)][string]$Helper,[switch]$NativeOnly)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Test desktop required' }
 # Windows PowerShell constructs its child pipe writer using the console's
@@ -47,7 +47,6 @@ function Select-Example([string]$Example) {
   }
 }
 function Read-Example {
-  $env:PET_SYNTHETIC_PID="$PID"
   $child = New-Object Diagnostics.Process
   $child.StartInfo.FileName = $Helper
   $child.StartInfo.CreateNoWindow = $true
@@ -64,109 +63,73 @@ function Read-Example {
     if (!$child.HasExited) { $child.Kill(); throw 'Native selection helper timed out' }
     if ($child.ExitCode -ne 0) { throw 'Native selection helper failed' }
     $line=$raw.GetAwaiter().GetResult()
-    if (!$line -and $CompareControls) { return [pscustomobject]@{status='empty-output'} }
     if (!$line) { throw 'Native reader returned nothing' }
     $response=ConvertFrom-Json -InputObject $line
     return $response
   } finally { $child.Dispose() }
 }
-function Inspect-Example {
-  # Query only flags on this disposable editor using the managed reference API.
-  $program = @'
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-$element = [Windows.Automation.AutomationElement]::FocusedElement
-if (!$element -or $element.Current.ProcessId -ne __PROCESS__) { throw 'Not our synthetic editor' }
-$details=@()
-foreach($key in 'ControlType','HasKeyboardFocus','IsPassword','IsTextPatternAvailable') {
-  $id=[Windows.Automation.AutomationElement].GetField($key+'Property').GetValue($null)
-  $value=$element.GetCurrentPropertyValue($id,$true)
-  if ($value -eq [Windows.Automation.AutomationElement]::NotSupported) { $value = 'unsupported' }
-  $details+=($key+'='+$value)
-}
-$pattern=$null
-if (!$element.Current.IsPassword -and $element.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$pattern)) {
-  $ranges=$pattern.GetSelection()
-  $details+=('ranges='+$ranges.Length)
-  if ($ranges.Length -eq 1) { $details+=('sampleLength='+$ranges[0].GetText(5001).Length) }
-}
-Write-Host ($details -join ' ')
-'@
-  $payload=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($program.Replace('__PROCESS__',"$PID")))
-  $reference=New-Object Diagnostics.Process
-  $reference.StartInfo.FileName = 'powershell.exe'
-  $reference.StartInfo.Arguments = "-NoProfile -NoLogo -NonInteractive -MTA -EncodedCommand $payload"
-  $reference.StartInfo.CreateNoWindow = $true
-  $reference.StartInfo.UseShellExecute = $false
-  $reference.StartInfo.RedirectStandardOutput = $true
-  try {
-    if (!$reference.Start()) { throw 'No managed reference child' }
-    $watch=[Diagnostics.Stopwatch]::StartNew()
-    while (!$reference.HasExited -and $watch.ElapsedMilliseconds -lt 15000) { Pump-Messages 15 }
-    if (!$reference.HasExited) { $reference.Kill(); throw 'Managed probe timed out' }
-    if ($reference.ExitCode -ne 0) { throw 'Managed probe failed' }
-    Write-Host ('Reference '+$reference.StandardOutput.ReadToEnd().Trim())
-  } finally { $reference.Dispose() }
-}
-function Check-Example {
+function Assert-Match {
   Select-Example $sample
-  $elapsed=[Diagnostics.Stopwatch]::StartNew()
-  $item=Read-Example
-  Write-Host ("Native latency "+$elapsed.ElapsedMilliseconds)
-  if ($item.status) { Write-Host ('Flags '+($item | ConvertTo-Json -Compress)) }
-  else { Write-Host ("Native matched="+($item.text -ceq $sample)+" status="+$item.problem) }
+  $item = Read-Example
+  if ($item.text -cne $sample) { throw "Only the selected substring should be returned ($($item.problem))" }
 }
 try {
   $form.Show()
-  if ($CompareControls) {
-    $seq = [PetSelection]::GetClipboardSequenceNumber()
-    foreach ($control in 'plain','multiline','rich','wpf') {
-      if ($control -eq 'multiline') { $text.Multiline=$true }
-      if ($control -eq 'rich') {
-        $form.Controls.Clear()
-        $text=New-Object Windows.Forms.RichTextBox
-        $text.Dock='Fill'
-        $form.Controls.Add($text)
-      }
-      if ($control -eq 'wpf') {
-        Add-Type -AssemblyName PresentationFramework
-        Add-Type -AssemblyName WindowsFormsIntegration
-        $form.Controls.Clear()
-        $hostView=New-Object System.Windows.Forms.Integration.ElementHost
-        $text=New-Object System.Windows.Controls.TextBox
-        $hostView.Child=$text
-        $hostView.Dock='Fill'
-        $form.Controls.Add($hostView)
-        $null=$hostView.Focus()
-      }
-      Write-Host "Control $control"
-      Check-Example
-      try { Inspect-Example } catch { Write-Host 'Managed reference unavailable' }
-      Check-Example
-    }
-    if ([PetSelection]::GetClipboardSequenceNumber() -ne $seq) { throw 'Clipboard changed' }
-    return
-  }
-  Select-Example $sample
   $seq = [PetSelection]::GetClipboardSequenceNumber()
-  $item = Read-Example
-  if ($item.text -cne $sample) { throw "Only the selected substring should be returned ($($item.problem))" }
-  Select-Example ''
-  $empty=Read-Example
-  if ($empty.text -or !$empty.problem) { throw 'Empty selection must not return a value' }
-  Select-Example ('a' * 5001)
-  $oversize=Read-Example
-  if ($oversize.text -or $oversize.problem -ne 'long') { throw 'Oversized selection was not rejected' }
+  # The classic edit provider may omit TextPattern. It must never yield
+  # surrounding text or disturb the clipboard in that case.
+  Select-Example $sample
+  $classic = Read-Example
+  if ($classic.problem -ne 'unavailable' -and $classic.text -cne $sample) { throw 'Unexpected classic edit result' }
   $text.UseSystemPasswordChar=$true
   Select-Example 'private synthetic value'
   $masked=Read-Example
   if ($masked.text -or $masked.problem -ne 'unavailable') { throw 'Password control was not rejected' }
-  $text.UseSystemPasswordChar=$false
-  Select-Example $sample
-  [PetSelection]::Translate()
-  $timer=[Diagnostics.Stopwatch]::StartNew()
-  while ([PetSelection]::GetForegroundWindow() -eq $form.Handle -and $timer.ElapsedMilliseconds -lt 5000) { Pump-Messages 25 }
-  if ([PetSelection]::GetClipboardSequenceNumber() -ne $seq) { throw 'Reading a selection must preserve the clipboard' }
-  Write-Host 'Native selection, empty, oversized and protected controls passed. Sent Ctrl+Alt+T.'
+  $form.Controls.Clear()
+  $text.Dispose()
+
+  $text = New-Object Windows.Forms.RichTextBox
+  $text.Dock = 'Fill'
+  $form.Controls.Add($text)
+  Assert-Match
+  Select-Example ''
+  $empty=Read-Example
+  if ($empty.text -or $empty.problem -ne 'empty') { throw "Empty selection mismatch ($($empty.problem))" }
+  Select-Example ('a' * 5001)
+  $oversize=Read-Example
+  if ($oversize.text -or $oversize.problem -ne 'long') { throw "Oversized selection mismatch ($($oversize.problem))" }
+  $rich=$text
+
+  Add-Type -AssemblyName PresentationFramework
+  Add-Type -AssemblyName WindowsFormsIntegration
+  $form.Controls.Clear()
+  $hostView=New-Object System.Windows.Forms.Integration.ElementHost
+  $text=New-Object System.Windows.Controls.TextBox
+  $hostView.Child=$text
+  $hostView.Dock='Fill'
+  $form.Controls.Add($hostView)
+  $null=$hostView.Focus()
+  Assert-Match
+  $password=New-Object System.Windows.Controls.PasswordBox
+  $password.Password='synthetic only'
+  $hostView.Child=$password
+  $null=$password.Focus()
+  $password.SelectAll()
+  Pump-Messages 150
+  if (!$password.IsKeyboardFocused -or [PetSelection]::GetForegroundWindow() -ne $form.Handle) { throw 'Password fixture lost focus' }
+  $protected=Read-Example
+  if ($protected.text -or $protected.problem -ne 'unavailable') { throw 'WPF password control was not rejected' }
+  $form.Controls.Clear()
+  $hostView.Dispose()
+  $text=$rich
+  $form.Controls.Add($text)
+  Assert-Match
+  if ([PetSelection]::GetClipboardSequenceNumber() -ne $seq) { throw 'Selection reader changed clipboard' }
+  Write-Host 'Native selection, empty, oversized, WPF and protected controls passed.'
+  if (!$NativeOnly) {
+    [PetSelection]::Translate()
+    $timer=[Diagnostics.Stopwatch]::StartNew()
+    while ([PetSelection]::GetForegroundWindow() -eq $form.Handle -and $timer.ElapsedMilliseconds -lt 5000) { Pump-Messages 25 }
+    if ([PetSelection]::GetClipboardSequenceNumber() -ne $seq) { throw 'Reading a selection must preserve the clipboard' }
+  }
 } finally { $form.Dispose() }

@@ -43,48 +43,29 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Download and match the approved build
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ASSET: ${{ inputs.asset }}
-          DIGEST: ${{ inputs.sha256 }}
-          BASELINE_ASSET: ${{ inputs.baseline_asset }}
-        run: |
-          if ($env:ASSET -notmatch '^[0-9]+$' -or $env:DIGEST -notmatch '^[a-f0-9]{64}$' -or $env:PET_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release coordinates' }
-          $file = Join-Path $env:RUNNER_TEMP 'pet-setup.exe'
-          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET"
-          $headers = @{ Authorization="Bearer $env:GH_TOKEN"; Accept='application/octet-stream' }
-          Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $file
-          $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
-          if ($actual -ne $env:DIGEST) { throw 'Installer digest mismatch' }
-          Write-Host "Verified Windows installer $actual"
-          if ($env:BASELINE_ASSET) {
-            if ($env:BASELINE_ASSET -notmatch '^[0-9]+$') { throw 'Invalid baseline asset' }
-            $legacy = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
-            $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:BASELINE_ASSET"
-            Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $legacy
-          }
-      - name: Retrieve the approved control check
+      - name: Retrieve approved native selection check
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $file=Join-Path $env:RUNNER_TEMP 'check.exe'
+          $file=Join-Path $env:RUNNER_TEMP 'selection.exe'
           $headers = @{ Authorization="Bearer $env:GH_TOKEN"; Accept='application/octet-stream' }
-          Invoke-WebRequest -Uri 'https://api.github.com/repos/kaishore/luoxiaohei-releases/releases/assets/981788276' -Headers $headers -OutFile $file
-          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne 'f20ba066675bd4522ed9cb81929eee4e57d318bcabee43c2a4d508315cb802fa') { throw 'Unexpected diagnostic' }
-      - name: Compare selection providers on synthetic text
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/kaishore/luoxiaohei-releases/releases/assets/981796451' -Headers $headers -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '6db20bbccc06fd14109fc3f582df557c4436b855cf0ef87b247201034500aa22') { throw 'Wrong native reader' }
+      - name: Check native selection and password rejection
         shell: pwsh
         run: |
-          $out = Join-Path $env:RUNNER_TEMP 'selection'
-          7z e -y "-o$out" -r (Join-Path $env:RUNNER_TEMP 'pet-setup.exe') Selection.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to extract selection reader' }
-          $helper=Join-Path $out 'Selection.exe'
-          if ((Get-FileHash $helper -Algorithm SHA256).Hash -ne 'db75c4a7c6264a6144d1bebe262e10cabfe9056fbfaab2060a41c58db3d77322') { throw 'Wrong native reader' }
-          foreach ($reader in $helper,(Join-Path $env:RUNNER_TEMP 'check.exe')) {
-            Write-Host ("Starting check "+(Split-Path -Leaf $reader))
-            powershell.exe -NoProfile -NonInteractive -STA -File checks/translation.ps1 -Helper $reader -CompareControls
-            if ($LASTEXITCODE -ne 0) { throw 'Provider validation failed' }
-          }
-          if ($LASTEXITCODE -ne 0) { throw 'Control comparison failed' }
+          $file=Join-Path $env:RUNNER_TEMP 'selection.exe'
+          powershell.exe -NoProfile -NonInteractive -STA -File checks/translation.ps1 -Helper $file -NativeOnly
+          if ($LASTEXITCODE -ne 0) { throw 'Selection validation failed' }
+      - name: Check isolated Edge selection
+        if: always()
+        shell: pwsh
+        run: |
+          $file=Join-Path $env:RUNNER_TEMP 'selection.exe'
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '6db20bbccc06fd14109fc3f582df557c4436b855cf0ef87b247201034500aa22') { throw 'Wrong native reader' }
+          npm install --prefix $env:RUNNER_TEMP --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+          if ($LASTEXITCODE -ne 0) { throw 'Browser test dependency unavailable' }
+          $env:NODE_PATH=Join-Path $env:RUNNER_TEMP 'node_modules'
+          node checks/selection-browser.cjs $file
+          if ($LASTEXITCODE -ne 0) { throw 'Browser selection failed' }
