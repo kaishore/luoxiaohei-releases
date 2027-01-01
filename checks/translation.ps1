@@ -1,5 +1,5 @@
 # Black-box selection checks on a disposable, interactive Windows runner.
-param([Parameter(Mandatory=$true)][string]$Helper,[switch]$NativeOnly,[switch]$ProbeWindow)
+param([Parameter(Mandatory=$true)][string]$Helper,[switch]$NativeOnly)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Test desktop required' }
 # Windows PowerShell constructs its child pipe writer using the console's
@@ -94,8 +94,7 @@ try {
   $point = $text.PointToScreen([Drawing.Point]::new(24, 8))
   $visible = [PetSelection]::IsWindowVisible($form.Handle)
   $hit = [PetSelection]::Hit($point.X, $point.Y, $form.Handle)
-  Write-Host "Editor probe=$ProbeWindow visible=$visible foreground=$initial hit=$hit"
-  if ($ProbeWindow) { return }
+  Write-Host "Editor visible=$visible foreground=$initial hit=$hit"
   if (!$visible) { throw 'Test editor is hidden' }
   & (Join-Path $PSScriptRoot 'press.ps1') $point.X $point.Y ($form.Handle.ToInt64()) | Out-Null
   Pump-Messages 200

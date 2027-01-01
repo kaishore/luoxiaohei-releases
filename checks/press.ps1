@@ -1,5 +1,5 @@
-# Approach the pet or click the requested control on the disposable Windows test desktop.
-param([int] $X, [int] $Y, [long] $ExpectedWindow, [switch] $ApproachOnly)
+# Approach the pet or send input to the requested window on the disposable Windows test desktop.
+param([int] $X, [int] $Y, [long] $ExpectedWindow, [switch] $ApproachOnly, [switch] $Dismiss)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or $ExpectedWindow -le 0) { throw 'Test desktop required' }
 Add-Type @'
@@ -13,6 +13,14 @@ public static class PetPointer {
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w, uint flag);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    public static bool EscapeIfFocused(long expected) {
+        if (GetForegroundWindow().ToInt64() != expected) return false;
+        keybd_event(0x1b, 0, 0, UIntPtr.Zero);
+        keybd_event(0x1b, 0, 2, UIntPtr.Zero);
+        return true;
+    }
     public static void Move() {
         mouse_event(1, 1, 0, 0, UIntPtr.Zero);
     }
@@ -27,6 +35,11 @@ public static class PetPointer {
 }
 '@
 if (![PetPointer]::IsWindow([IntPtr]::new($ExpectedWindow))) { throw 'Missing companion window' }
+if ($Dismiss) {
+    if (![PetPointer]::EscapeIfFocused($ExpectedWindow)) { throw 'Unexpected foreground window for Escape' }
+    Write-Host 'Windows confirmed the focused translation window before sending Escape.'
+    exit 0
+}
 if (![PetPointer]::SetCursorPos($X, $Y)) { throw 'Pointer move failed' }
 if ($ApproachOnly) {
     [PetPointer]::Move()

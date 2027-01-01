@@ -356,8 +356,6 @@ async function test(){
     const run=require('node:util').promisify(require('node:child_process').execFile);
     const args=['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',
       path.join(__dirname,'translation.ps1'),'-Helper',helper];
-    const hidden=await run('powershell.exe',[...args,'-ProbeWindow'],{timeout:15000,windowsHide:true});
-    console.log(hidden.stdout.trim());
     const {stdout}=await run('powershell.exe',args,{timeout:45000,windowsHide:false});
     console.log(stdout.trim());
     const translator=await windowFor('translate');
@@ -369,7 +367,20 @@ async function test(){
     await translator.locator('#copy').click();
     await translator.locator('#state').filter({hasText:'已复制译文'}).waitFor();
     assert.equal(await instance.evaluate(({clipboard})=>clipboard.readText()),await translator.locator('#output').innerText());
-    await Promise.all([translator.waitForEvent('close'),translator.keyboard.press('Escape')]);
+    // The renderer closes on keydown. Send the complete keystroke from
+    // Windows so keyup does not depend on the lifetime of the closed page.
+    const translatorHandle=await instance.evaluate(({BrowserWindow})=>{
+      const win=BrowserWindow.getFocusedWindow();
+      if(!win?.webContents.getURL().endsWith('/translate.html'))throw Error('Translator lost focus');
+      return win.getNativeWindowHandle().readBigUInt64LE().toString();
+    });
+    const [,dismiss]=await Promise.all([translator.waitForEvent('close'),
+      run('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.join(__dirname,'press.ps1'),
+        '-ExpectedWindow',translatorHandle,'-Dismiss'],{windowsHide:true,timeout:10000})]);
+    console.log(dismiss.stdout.trim());
+    assert(translator.isClosed() && !pet.isClosed());
+    assert(await instance.evaluate(({BrowserWindow})=>!BrowserWindow.getAllWindows().some(
+      win=>win.webContents.getURL().endsWith('/translate.html'))));
     assert(!fs.readFileSync(file,'utf8').includes('Please send me'));
     console.log('Global hotkey, native selection, both offline directions, explicit copy and close passed.');
     assert.deepEqual(errors,[]);
