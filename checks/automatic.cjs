@@ -15,7 +15,7 @@ module.exports=async function automatic({instance,settings,file,windowFor}){
   await status.filter({hasText:'已开启'}).waitFor();
   assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).autoSelection,true);
   const fixture=exec('powershell.exe',['-NoProfile','-NoLogo','-NonInteractive','-STA','-File',
-    path.join(__dirname,'automatic.ps1'),'-Sync',sync],{windowsHide:true,timeout:60000});
+    path.join(__dirname,'automatic.ps1'),'-Sync',sync],{windowsHide:false,timeout:60000});
   const awaitFile=async name=>{
     const target=path.join(sync,name);
     for(let n=0;n<400;n++){
@@ -51,7 +51,7 @@ module.exports=async function automatic({instance,settings,file,windowFor}){
     console.log((await fixture).stdout.trim());
   }finally{
     if(fixture.child.exitCode===null)fixture.child.kill();
-    await fixture.catch(e=>console.error(e.stderr||e.message));
+    await fixture.catch(e=>console.error(e.stdout||"",e.stderr||e.message));
     fs.rmSync(sync,{recursive:true,force:true});
   }
   await settings.bringToFront();

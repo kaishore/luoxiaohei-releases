@@ -14,8 +14,14 @@ public static class PetDrag {
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr target);
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
+  public static bool Hit(int x, int y, IntPtr target) {
+    Point p;
+    return GetCursorPos(out p) && p.X==x && p.Y==y && GetAncestor(WindowFromPoint(p),2)==target;
+  }
   public static void Button(int x,int y,IntPtr target,bool down) {
-    if (down && GetAncestor(WindowFromPoint(new Point{ X=x,Y=y }),2)!=target)
+    if (down && !Hit(x,y,target))
       throw new Exception("Not over the fixture");
     mouse_event(down ? 2u : 4u,0,0,0,UIntPtr.Zero);
   }
@@ -29,8 +35,16 @@ function Move-ToPoint([int]$x, [int]$y) {
   if (![PetDrag]::SetCursorPos($x,$y)) { throw 'Cannot move the test pointer' }
   Pump 85
 }
+function Confirm-Target([int]$x, [int]$y, [string]$step) {
+  for ($i=0; $i -lt 30; $i++) {
+    if ([PetDrag]::Hit($x,$y,$form.Handle)) { return }
+    Pump 50
+  }
+  throw "Fixture hit test failed for $step. Visible=$([PetDrag]::IsWindowVisible($form.Handle)) target=$x,$y"
+}
 function Click-Point([Drawing.Point]$p) {
   Move-ToPoint $p.X $p.Y
+  Confirm-Target $p.X $p.Y "click"
   [PetDrag]::Button($p.X,$p.Y,$form.Handle,$true)
   try { Pump 95 } finally { [PetDrag]::Button($p.X,$p.Y,$form.Handle,$false) }
   Pump 170
@@ -61,7 +75,10 @@ $box.Text="Skip this line.\n$expect\nSkip this line.".Replace('\n', [Environment
 $form.Controls.Add($box)
 try {
   $form.Show()
+  $form.Activate()
+  $null=$box.Focus()
   Pump 240
+  Write-Host "Automatic fixture visible=$([PetDrag]::IsWindowVisible($form.Handle))"
   $top=$box.PointToScreen([Drawing.Point]::new(16,9))
   Click-Point $top
   $form.TopMost=$false
@@ -74,6 +91,7 @@ try {
   if ($n -le 0 -or $to.X -lt ($from.X+80) -or $to.Y -ne $from.Y) { throw 'Unexpected text geometry' }
   $y=$from.Y+9
   Move-ToPoint ($from.X+1) $y
+  Confirm-Target ($from.X+1) $y "drag"
   [PetDrag]::Button(($from.X+1),$y,$form.Handle,$true)
   try {
     Pump 120
