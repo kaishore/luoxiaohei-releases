@@ -9,7 +9,7 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
-const baseline='3.0.0';
+const baseline='3.1.0';
 const note={id:'upgrade-test',text:'明天下午三点到四点半，读书会',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
 const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
@@ -83,12 +83,12 @@ async function test(){
       assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
       verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 3.0.0 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 3.1.0 installation.');
       return;
     }
     if(upgrade){
-      await guide.locator('#chapters .on').filter({hasText:'日程和待办'}).waitFor();
-      assert.equal(await guide.locator('#try').getAttribute('data-target'),'calendar');
+      await guide.locator('#chapters .on').filter({hasText:'番茄钟'}).waitFor();
+      assert.equal(await guide.locator('#try').getAttribute('data-target'),'focus');
       await guide.locator('#pet-lessons').click();
       await guide.getByRole('button',{name:'他会做的事',exact:true}).click();
       await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
@@ -108,7 +108,9 @@ async function test(){
     await guide.getByRole('button',{name:'划词翻译',exact:true}).click();
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-translate.mp4') && v.currentTime>0;});
     await guide.getByRole('button',{name:'番茄钟',exact:true}).click();
-    await guide.waitForFunction(()=>document.querySelector('#film').currentTime>0);
+    await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/work-focus.mp4') && v.readyState>=2 && v.currentTime>0;});
+    assert.equal(await guide.locator('#film').evaluate(v=>v.duration),31);
+    console.log('Decoded local media for the focus tutorial 31 seconds.');
     await guide.locator('#pause').click();
     await guide.locator('#pet-lessons').click();
     await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.paused && !v.seeking && v.currentTime>=2;});
@@ -123,6 +125,40 @@ async function test(){
     }
     assert(guide.isClosed());
     console.log('Decoded local media, resumed paused chapters and opened an idle timer.');
+    const read=()=>JSON.parse(fs.readFileSync(file,'utf8')).values;
+    const beforeTour=read();
+    await focus.locator('#try').click();
+    await focus.locator('#focus-phase').filter({hasText:'试乘中'}).waitFor();
+    await focus.locator('#play-preview').click();
+    const sampleTime=await focus.locator('#focus-clock').innerText();
+    await pause(1100);
+    assert.equal(await focus.locator('#focus-clock').innerText(),sampleTime);
+    await focus.getByRole('button',{name:'秋山线'}).click();
+    await focus.locator('#play-preview').click();
+    await focus.locator('#landmark').click();
+    await focus.getByRole('button',{name:'星湖线'}).click();
+    await focus.locator('#landmark').click();
+    await focus.locator('#sample').waitFor({state:'visible',timeout:30000});
+    await focus.locator('#sample').click();
+    await focus.locator('#tickets[open]').waitFor();
+    const paper=focus.locator('#ticket');
+    assert.match(await paper.getAttribute('aria-label'),/星湖线.*试乘 18 秒/);
+    assert(await paper.evaluate(c=>c.width===1400 && c.height===770 && c.toDataURL().length>100000));
+    assert(await focus.locator('#again').isHidden() && await focus.locator('#clean').isHidden());
+    await focus.locator('#back').click();
+    await focus.locator('#stop-preview').click();
+    for(const key of ['focusRoute','focusUntil','focusMinutes','focusToday','focusTickets']){
+      assert.deepEqual(read()[key],beforeTour[key]);
+    }
+    await focus.locator('#motion').click();
+    await focus.locator('#motion[aria-pressed=true]').waitFor();
+    await focus.locator('#plain').click();
+    assert(await focus.locator('#journey').isHidden());
+    await focus.locator('#plain').click();
+    await focus.locator('#motion').click();
+    await focus.getByRole('button',{name:'星湖线'}).click();
+    await focus.locator('#routes button[data-route="2"][aria-pressed=true]').waitFor();
+    console.log('Verified a real 18-second trial, pause, three routes, sample image, plain clock, no trial credit.');
     await focus.locator('#focus-task').click();
     const planner=await windowFor('planner');
     if(!upgrade){
@@ -139,8 +175,9 @@ async function test(){
     await focus.locator('#focus-pause').click();
     await planner.locator('#timer').filter({hasText:'专注已暂停'}).waitFor();
     const left=await focus.locator('#focus-clock').innerText();
-    const read=()=>JSON.parse(fs.readFileSync(file,'utf8')).values;
     const paused=read();
+    assert.equal(paused.focusRoute,2);
+    assert(!paused.focusTickets && !paused.focusToday && !paused.focusStill && !paused.focusPlain);
     assert(paused.focusPaused>0 && paused.focusUntil===0 && paused.focusQuiet);
     assert.equal(paused.focusTask,paused.journalItems.find(n=>n.kind==='todo').id);
     await Promise.all([focus.waitForEvent('close'),focus.locator('[data-close]').click()]);
@@ -156,7 +193,7 @@ async function test(){
     await again.locator('#focus-action').click();
     await planner.locator('#timer').waitFor({state:'hidden'});
     assert.equal(read().focusUntil,0);
-    assert(!read().focusTask && !read().focusToday);
+    assert(!read().focusTask && !read().focusToday && !read().focusTickets);
     if(!upgrade){
       await again.locator('#focus-minutes').fill('1');
       await again.locator('#focus-minutes').press('Tab');
@@ -172,6 +209,10 @@ async function test(){
       await planner.locator('#timer').click();
       const done=await windowFor('focus');
       await done.locator('#today-total').filter({hasText:'今日 1 轮 · 1 分钟'}).waitFor();
+      await done.locator('#receipt').click();
+      await done.locator('#tickets[open]').waitFor();
+      assert.match(await done.locator('#ticket').getAttribute('aria-label'),/星湖线.*专注 1 分钟/);
+      await done.locator('#back').click();
       await done.locator('#focus-rest').click();
       await planner.locator('#timer').filter({hasText:'休息中'}).waitFor();
       const rest=read();
@@ -180,6 +221,16 @@ async function test(){
       await done.locator('#focus-action').click();
       await planner.locator('#timer').waitFor({state:'hidden'});
       assert.deepEqual(read().focusToday,rest.focusToday);
+      assert.equal(rest.focusTickets.length,1);
+      const ticket=rest.focusTickets[0];
+      assert.deepEqual(Object.keys(ticket).sort(),['at','minutes','offset','route']);
+      assert.deepEqual([ticket.at,ticket.route,ticket.minutes],[deadline,2,1]);
+      assert.deepEqual(read().focusTickets,rest.focusTickets);
+      await done.locator('#book').click();
+      await done.locator('#again').click();
+      assert.equal(await done.locator('#focus-action').innerText(),'开始专注');
+      assert.equal(await done.locator('#focus-clock').innerText(),'1:00');
+      console.log('Verified one private ticket, no break credit and reuse without starting.');
       await done.locator('[data-close]').click();
       console.log('Completed a real one-minute focus with the window closed, counted it once and started a five-minute break.');
     }else await again.locator('[data-close]').click();
