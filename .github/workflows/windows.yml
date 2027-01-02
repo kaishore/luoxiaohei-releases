@@ -15,7 +15,7 @@ on:
         type: string
         required: true
       upgrade:
-        description: Install the hash-pinned 3.1.0 baseline first
+        description: Install the hash-pinned 3.2.0 baseline first
         type: boolean
         default: false
       published:
@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       baseline_asset:
-        description: Optional cached copy of the original 3.1.0 installer in this repository
+        description: Optional cached copy of the original 3.2.0 installer in this repository
         type: string
         required: false
 permissions:
@@ -75,13 +75,13 @@ jobs:
         run: |
           $old = Join-Path $env:RUNNER_TEMP 'pet-old.exe'
           if (!(Test-Path $old)) {
-            $uri = 'https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.1.0/Luoxiaohei-3.1.0-Windows-x64-Setup.exe'
+            $uri = 'https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.2.0/Luoxiaohei-3.2.0-Windows-x64-Setup.exe'
             curl.exe --fail --silent --show-error --location --retry 2 --max-time 360 --proto '=https' --proto-redir '=https' -o $old $uri
-            if ($LASTEXITCODE -ne 0) { throw 'Could not download the 3.1.0 baseline' }
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download the 3.2.0 baseline' }
           }
-          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '5c1dfc07418a2d809931909dc6a2fa99ddb10c9986654cca3c1dcdf4edf3f031') { throw 'Could not verify the 3.1.0 baseline' }
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '7617545a30dfffecf5305fa9263223d0d6762ac679080e42a09b1914cc055ac3') { throw 'Could not verify the 3.2.0 baseline' }
           $oldJob = Start-Process -PassThru -Wait $old -ArgumentList '/S'
-          if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 3.1.0 baseline' }
+          if ($oldJob.ExitCode -ne 0) { throw 'Could not install the 3.2.0 baseline' }
           $env:PET_EXE = Join-Path $env:LOCALAPPDATA 'Programs\XiaoheiCompanion\current\XiaoheiCompanion.exe'
           $env:TEST_UPGRADE = 'yes'
           node checks/windows.cjs previous

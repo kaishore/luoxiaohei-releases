@@ -9,7 +9,7 @@ const { _electron:electron }=require('playwright-core');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const upgrade=process.env.TEST_UPGRADE==='yes';
 const previous=process.argv[2]==='previous';
-const baseline='3.1.0';
+const baseline='3.2.0';
 const note={id:'upgrade-test',text:'明天下午三点到四点半，读书会',format:'',pin:true,updated:1798257600000};
 const task={id:'plan',kind:'alarm',text:'小黑的测试日程',at:2082758400000,pin:false};
 const linked={id:'timer-task',kind:'todo',text:'整理采访稿',at:0,pin:false,status:'open',priority:2,lead:-1};
@@ -44,8 +44,36 @@ async function testMusicMonitor(exe,mode){
     console.log('Windows playback helper produced a bounded activity result and quit on EOF.',mode);
   }finally{clearTimeout(deadline);if(child.exitCode===null)child.kill();}
 }
+// Verify the complete input tree, excluding only the installer's two generated files.
+function payloadDigest(root){
+  const {createHash}=require('node:crypto');
+  const names=[];
+  function visit(dir){
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+      const name=path.join(dir,entry.name);
+      if(entry.isDirectory())visit(name);
+      else{
+        assert(entry.isFile());
+        const key=path.relative(root,name).split(path.sep).join('/');
+        if(key!=='.install-id' && key!=='Uninstall.exe')names.push(key);
+      }
+    }
+  }
+  visit(root);
+  const summary=createHash('sha256');
+  for(const name of names.sort()){
+    summary.update(name+'\0','utf8');
+    summary.update(createHash('sha256').update(fs.readFileSync(path.join(root,name))).digest());
+  }
+  return {count:names.length,sha256:summary.digest('hex')};
+}
 async function test(){
   const exe=process.env.PET_EXE;
+  if(!previous){
+    const tree=payloadDigest(path.dirname(exe));
+    assert.deepEqual(tree,{"count":6361,"sha256":"a087723eb2f60673517a915bc374073c5fe09ced0b58f4ad1362bc93b7477612"});
+    console.log('Verified installed files',tree.count,tree.sha256);
+  }
   if(!previous)for(const mode of ['players','web','all'])await testMusicMonitor(exe,mode);
   const profile=upgrade?path.join(process.env.RUNNER_TEMP,'pet-upgrade'):fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
   const file=path.join(profile,'preferences.json');
@@ -83,15 +111,16 @@ async function test(){
       assert.equal(fs.readFileSync(path.join(path.dirname(exe),'xiaohei-companion-runtime'),'utf8').trim(),baseline);
       verifyProfile(file,baseline);
       console.log('Blocked installation over the running baseline and preserved the previous app and profile.');
-      console.log('Verified preferences, note, schedule and update opt-out on the 3.1.0 installation.');
+      console.log('Verified preferences, note, schedule and update opt-out on the 3.2.0 installation.');
       return;
     }
     if(upgrade){
-      await guide.locator('#chapters .on').filter({hasText:'番茄钟'}).waitFor();
-      assert.equal(await guide.locator('#try').getAttribute('data-target'),'focus');
-      await guide.locator('#pet-lessons').click();
+      await guide.locator('#chapters .on').filter({hasText:'吃饭和睡觉'}).waitFor();
+      assert.equal(await guide.locator('#try').getAttribute('data-target'),'care');
+      await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/lesson-07.mp4') && v.readyState>=2 && v.currentTime>0;});
+      console.log('Verified care tutorial and menu destination after upgrade.');
       await guide.getByRole('button',{name:'他会做的事',exact:true}).click();
-      await guide.waitForFunction(()=>document.querySelector('#film')?.currentTime>0);
+      await guide.waitForFunction(()=>{const v=document.querySelector('#film');return v.currentSrc.endsWith('/lesson-06.mp4') && v.currentTime>0;});
     }
     assert.equal(await guide.locator('#chapters button').count(),9);
     await guide.locator('#pause').click();
@@ -278,6 +307,40 @@ async function test(){
     }finally{
       console.log('After returning to the pet',await pet.locator('#pet').getAttribute('data-pose'),JSON.stringify(sequence));
     }
+    // Read the visible status and exercise the packaged care model on an
+    // isolated clock. Keep the profile itself available for real chin strokes.
+    await pet.locator('#pet').focus();
+    const card=pet.locator('#pet-dwell-status');
+    await card.waitFor({state:'visible'});
+    for(const field of ['score','satiety','fatigue']) {
+      const text=await card.locator('[data-field='+field+']').innerText();
+      assert.match(text,/\d+ \/ 100/);
+    }
+    const visible=await card.evaluate(n=>{
+      const r=n.getBoundingClientRect();
+      return r.top>=0 && r.left>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && n.scrollHeight<=n.clientHeight+1;
+    });
+    assert(visible);
+    await pet.keyboard.press('Escape');
+    await card.waitFor({state:'hidden'});
+    await pet.evaluate(()=>document.activeElement.blur());
+    const care=await pet.evaluate(()=>{
+      let now=Date.now(),saved;
+      const model=()=>PetAffect.create({now:()=>now,random:()=>.9,save:data=>saved=data});
+      const animal=model();
+      animal.restore({score:56,changedAt:now,satiety:75,fatigue:81,fatigueAt:now});
+      const pace=animal.movement().pace;
+      animal.exert('wand');
+      const stop=animal.pauseReason('wand');
+      animal.sleeping(true);now+=30000;
+      const next=model();next.restore(saved);
+      const rested=next.get().fatigue,ready=next.pauseReason('wand')===null && next.movement().pace>pace;
+      next.restore({score:28,changedAt:now,satiety:0});
+      const empty=next.pauseReason('walk'),meal=next.feed();
+      return {stop,rested,ready,empty,meal,food:next.get().satiety,score:next.get().score};
+    });
+    assert.deepEqual(care,{stop:'fatigue',rested:72,ready:true,empty:'hunger',meal:true,food:50,score:40});
+    console.log('Verified visible care card, post-nap recovery and hunger relief.');
     await pet.mouse.move(...await point('#pet'));
     await pet.mouse.down({button:'right'});
     await pet.mouse.move(...await point('.mk[data-id=care] .hit'),{steps:10});
