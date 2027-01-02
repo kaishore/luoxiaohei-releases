@@ -71,8 +71,17 @@ async function test(){
   const exe=process.env.PET_EXE;
   if(!previous){
     const tree=payloadDigest(path.dirname(exe));
-    assert.deepEqual(tree,{"count":6361,"sha256":"a087723eb2f60673517a915bc374073c5fe09ced0b58f4ad1362bc93b7477612"});
-    console.log('Verified installed files',tree.count,tree.sha256);
+    // Compare with the archive already verified by the download step.
+    const tmp=process.env.RUNNER_TEMP;
+    const out=fs.mkdtempSync(path.join(tmp,'unpack-'));
+    const tool=path.join(process.env.ProgramFiles,'7-Zip','7z.exe');
+    require('node:child_process').execFileSync(tool,['x',path.join(tmp,'pet-setup.exe'),'-o'+out,'-y'],{stdio:'ignore'});
+    const roots=fs.readdirSync(out).map(name=>path.join(out,name))
+      .filter(dir=>fs.existsSync(path.join(dir,path.basename(exe))));
+    assert.equal(roots.length,1);
+    const expected=payloadDigest(roots[0]);
+    assert(expected.count>0 && tree.count===expected.count && tree.sha256===expected.sha256,'Installed files differ from the verified archive');
+    console.log('Verified installed files against the downloaded archive.');
   }
   if(!previous)for(const mode of ['players','web','all'])await testMusicMonitor(exe,mode);
   const profile=upgrade?path.join(process.env.RUNNER_TEMP,'pet-upgrade'):fs.mkdtempSync(path.join(os.tmpdir(),'pet-verification-'));
