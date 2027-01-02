@@ -1,10 +1,19 @@
-# 罗小黑桌宠 3.2.0
+# 罗小黑桌宠 3.3.0
 
-[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.2.0/Luoxiaohei-3.2.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.2.0/Luoxiaohei-3.2.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.2.0.sha256)
+[下载 macOS 通用版](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.3.0/Luoxiaohei-3.3.0-mac-universal.dmg)　｜　[下载 Windows x64](https://github.com/kaishore/luoxiaohei-releases/releases/download/v3.3.0/Luoxiaohei-3.3.0-Windows-x64-Setup.exe)　｜　[校验值](checksums/3.3.0.sha256)
 
-**已有 3.1.0、3.0.0、2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
+**已有 3.2.0、3.1.0、3.0.0、2.1.0、2.0.0、1.0.0 或 0.11.0**　打开「设置 → 关于」，点「检查更新」。下载并校验完成后，保存好手头的工作，再点「重启更新」。
 
-**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.2.0。保留原有设置和存档即可。
+**0.10.3 或更早版本**　请先退出小黑，手动安装上方的新版。旧版使用另一套更新签名，无法直接收到 3.3.0。保留原有设置和存档即可。
+
+## 陪小黑玩一会儿
+
+按住鼠标右键，从小黑滑到「交互动作」，选「逗猫棒」。慢慢把羽毛送到小黑面前，他会伸爪试探。朝另一边轻快地一划，他会压低身子，蹬地扑过去。累了会多蹲一会儿，跳得也低些。扑到一半收杆，他会先落稳。
+
+- **看动作**　走路时前后脚交替着地，转身会收尾巴。靠近屏幕边缘，伸懒腰、变身和起床都会往有空间的地方让一让。小尺寸下轮廓更平滑，放大后脚边和耳尖更清楚。扑跳时调大尺寸，小黑也会给头顶留出空间。
+- **看状态**　指针停在小黑身上约 1 秒，就能看到心情、饱食度和疲劳。摸摸头或轻轻挠下巴可以让他放松。连续点按不会反复加心情。
+- **喂饭**　在「交互动作」里选「喂食」，等吃到第一口才算。每餐最多补 50 点，饱食度不超过 75 且离上次开饭至少 3 小时，就可以再喂。空腹时先吃点东西，小黑才愿意接着跑跳。
+- **休息**　疲劳到 85 时，小黑会暂停跑跳，降到 72 就能继续。清醒时约 45 秒恢复 1 点，睡着后约 2 秒恢复 1 点。歇着时也能轻轻摸他。
 
 ## 坐上专注列车
 
@@ -131,8 +140,8 @@
 
 - **macOS 13 及以上**　适用于 Apple 芯片和 Intel。打开 DMG，把「罗小黑」拖到「应用程序」，再从那里启动。本版使用本地签名，未经 Apple 公证。更新后如果跟随键位或录屏失效，请检查系统对应的权限。
 - **Windows 10 / 11 x64**　运行 EXE，安装后从开始菜单打开「罗小黑」。若提示文件被占用，请从任务栏通知区域退出小黑，稍等几秒再安装。安装包未做 Authenticode 签名。
-- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.2.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
+- 系统可能提示无法验证开发者。请先核对下载来源和 [SHA-256 校验值](checksums/3.3.0.sha256)。无需关闭系统安全防护。发布页的 XML 用于应用更新。GitHub 自动生成的源码压缩包只包含下载仓库的资料。
 
-[3.2.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.2.0) · [3.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.1.0) · [3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
+[3.3.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.3.0) · [3.2.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.2.0) · [3.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.1.0) · [3.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v3.0.0) · [2.1.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.1.0) · [2.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v2.0.0) · [1.0.0 发布记录](https://github.com/kaishore/luoxiaohei-releases/releases/tag/v1.0.0) · [所有版本](https://github.com/kaishore/luoxiaohei-releases/releases)
 
 「罗小黑」角色版权归北京寒木春华动画技术有限公司所有。本软件是非官方粉丝作品，与版权方无关，永久免费。
